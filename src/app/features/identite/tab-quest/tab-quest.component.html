@@ -1,0 +1,27 @@
+<div class="stack">
+  <section class="card">
+    <div class="progress-row"><b>QUESTION {{ qi() + 1 }} SUR {{ total }}</b><span>{{ pct() }} % complété</span></div>
+    <div class="track"><div [style.width.%]="pct()" style="background:var(--brand)"></div></div>
+
+    <div class="q-title">{{ q().t }}</div>
+    <p class="lead">{{ q().d }}</p>
+
+    <div class="field">
+      <label for="q-answer">Votre réponse</label>
+      <textarea id="q-answer" style="min-height:180px" [value]="answer()" (input)="onInput($event)"></textarea>
+      <p class="hint"></p>
+    </div>
+
+    @if (q().tip) {
+      <div class="info" style="border:0;border-radius:12px;padding:16px">
+        <strong>Un conseil de votre équipe IA</strong>{{ q().tip }}
+      </div>
+    }
+
+    <div class="form-actions" style="justify-content:space-between">
+      <button type="button" class="btn btn-secondary" style="min-width:240px" [disabled]="qi() === 0" (click)="prev()">Précédent</button>
+      <button type="button" class="btn btn-primary" style="min-width:240px" (click)="next()">{{ isLast() ? 'Terminer' : 'Suivant' }}</button>
+    </div>
+  </section>
+  <p class="note">Une seule question à la fois. Vos réponses restent modifiables.</p>
+</div>

@@ -1,0 +1,45 @@
+<div>
+  <h1>Contact plateforme</h1>
+  <p class="subtitle">Une question sur votre espace ? Écrivez à l’équipe plateforme.</p>
+</div>
+
+<div class="split">
+  <form class="card" [formGroup]="form" (ngSubmit)="send()">
+    <h2>Votre message</h2>
+
+    <div class="field">
+      <label for="k-email">E-mail de réponse *</label>
+      <input id="k-email" type="email" formControlName="email" [class.invalid]="bad('email')">
+      <p class="hint err">{{ bad('email') ? 'Saisissez une adresse e-mail valide.' : '' }}</p>
+    </div>
+
+    <div class="field">
+      <label for="k-objet">Objet *</label>
+      <input id="k-objet" formControlName="objet" placeholder="Question sur mon espace entreprise" [class.invalid]="bad('objet')">
+      <p class="hint err">{{ bad('objet') ? 'Ce champ est obligatoire.' : '' }}</p>
+    </div>
+
+    <div class="field">
+      <label for="k-msg">Message *</label>
+      <textarea id="k-msg" formControlName="msg" style="min-height:160px"
+                placeholder="Bonjour, je souhaite obtenir des précisions sur…" [class.invalid]="bad('msg')"></textarea>
+      <p class="hint err">{{ bad('msg') ? 'Ce champ est obligatoire.' : '' }}</p>
+    </div>
+
+    <div>
+      <button type="button" class="btn btn-secondary" style="min-width:240px" (click)="file.click()">Ajouter une pièce jointe</button>
+      <input #file type="file" hidden (change)="onFile($event)">
+    </div>
+    <span class="note">{{ fileName() || 'Aucun fichier joint' }}</span>
+
+    <div><button type="submit" class="btn btn-primary" style="min-width:240px">Envoyer le message</button></div>
+  </form>
+
+  <aside class="info">
+    <strong style="font-size:20px;line-height:28px">Un échange plus simple</strong>
+    Précisez la rubrique concernée et décrivez ce que vous souhaitez obtenir.
+    <span class="note">Ne transmettez jamais de mot de passe ni d’information confidentielle.</span>
+    <strong style="margin-top:8px">Un problème grave ?</strong>
+    La rubrique Restauration propose un signalement guidé pour les entreprises Premium.
+  </aside>
+</div>

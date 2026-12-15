@@ -1,0 +1,33 @@
+<div>
+  <h1>Consommation</h1>
+  <p class="subtitle">Suivez les ressources utilisées par votre entreprise.</p>
+</div>
+
+<section class="info">
+  <strong>Les plafonds sont définis par la plateforme</strong>
+  Consultation en lecture seule. Les valeurs ci-dessous correspondent à votre offre Premium.
+</section>
+
+<div class="period">
+  <span>Du 1 au 30 novembre 2026</span>
+  <span>Actualisé le 21 novembre · 09:30</span>
+</div>
+
+<div class="res-grid">
+  @for (r of ressources; track r.n) {
+    <article class="res">
+      <div class="res-top">{{ r.n }}
+        <span [style.color]="pct(r) >= 90 ? 'var(--warning)' : null">
+          {{ pct(r) >= 90 ? 'Seuil proche' : pct(r) + ' %' }}
+        </span>
+      </div>
+      <div class="res-val">{{ r.fmt }}</div>
+      <div class="track" role="progressbar" [attr.aria-valuenow]="pct(r)" aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="r.n">
+        <div [style.width.%]="pct(r)" [style.background]="r.c"></div>
+      </div>
+      <span class="lead">{{ r.cap }}</span>
+    </article>
+  }
+</div>
+
+<p class="note">Exemple de consommation · Les périodes et plafonds sont fournis par la plateforme.</p>

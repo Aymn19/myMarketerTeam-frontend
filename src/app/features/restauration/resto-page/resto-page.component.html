@@ -1,0 +1,102 @@
+<div>
+  <h1>Restauration</h1>
+  <p class="subtitle">Un parcours guidé pour retrouver un état antérieur de votre espace.</p>
+</div>
+
+<div class="stack">
+  <span class="kicker-v">RESTAURATION PREMIUM</span>
+
+  <div class="stepper">
+    @for (s of STEPS; track $index) {
+      <div class="step" [class]="'step ' + stepClass($index + 1)">
+        <small>{{ stepLabel($index + 1) }}</small>
+        <span>{{ s }}</span>
+      </div>
+    }
+  </div>
+
+  @switch (step()) {
+
+    @case (1) {
+      <form class="card" [formGroup]="form">
+        <h2>Signaler un problème grave</h2>
+        <p class="lead">Décrivez l’incident pour aider la plateforme à comprendre la situation.</p>
+        <div class="two">
+          <div class="field">
+            <label for="r-type">Type de problème *</label>
+            <input id="r-type" formControlName="type" [class.invalid]="bad('type')">
+            <p class="hint err">{{ bad('type') ? 'Ce champ est obligatoire.' : '' }}</p>
+          </div>
+          <div class="field">
+            <label for="r-date">Date et heure du problème *</label>
+            <input id="r-date" formControlName="date" [class.invalid]="bad('date')">
+            <p class="hint err">{{ bad('date') ? 'Ce champ est obligatoire.' : '' }}</p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="r-desc">Que s’est-il passé ? *</label>
+          <textarea id="r-desc" formControlName="desc" style="min-height:132px" [class.invalid]="bad('desc')"></textarea>
+          <p class="hint" [class.err]="bad('desc')">{{ bad('desc') ? 'Ce champ est obligatoire.' : 'Ne renseignez aucune information confidentielle.' }}</p>
+        </div>
+      </form>
+    }
+
+    @case (2) {
+      <section class="card">
+        <h2>Demander une restauration</h2>
+        <p class="lead">Votre signalement est prêt. Vérifiez le contexte avant de sélectionner une sauvegarde.</p>
+        <div class="info">
+          <strong>{{ form.controls.type.value }}</strong>
+          Atelier Nova · Incident du {{ longDate() }}<br>{{ firstSentence() }}
+        </div>
+        <div class="warn">
+          <strong>Revenir à un état antérieur de votre espace</strong>
+          Choisissez ensuite un point de restauration antérieur à l’incident. Les conditions et le périmètre seront confirmés par la plateforme.
+        </div>
+        <p class="lead">La demande ne déclenche pas immédiatement une restauration.</p>
+      </section>
+    }
+
+    @case (3) {
+      <section class="card">
+        <h2>Choisir un point de restauration</h2>
+        <p class="lead">Sélectionnez une sauvegarde datée avant l’incident du {{ shortDate() }}.</p>
+        @for (b of BACKUPS; track $index) {
+          <button type="button" class="backup" [class.on]="backup() === $index"
+                  role="radio" [attr.aria-checked]="backup() === $index" (click)="backup.set($index)">
+            <span class="radio">@if (backup() === $index) { <i></i> }</span>
+            <div><b>{{ b.d }}</b><small>{{ b.n }}</small></div>
+            <em>Disponible</em>
+          </button>
+        }
+        <p class="lead">Un seul point de restauration peut être sélectionné.</p>
+      </section>
+    }
+
+    @case (4) {
+      <section class="card">
+        <h2>Confirmer la demande de restauration</h2>
+        <p class="lead">Vérifiez les informations avant de transmettre votre demande à la plateforme.</p>
+        @for (row of summary(); track row[0]) {
+          <div class="sum"><span>{{ row[0] }}</span><span>{{ row[1] }}</span></div>
+        }
+        <div class="warn">
+          <strong>La plateforme doit confirmer le périmètre</strong>
+          Les changements postérieurs au point choisi peuvent être affectés. Aucune restauration n’est effectuée à cette étape.
+        </div>
+        <label class="check">
+          <input type="checkbox" [checked]="confirm()" (change)="confirm.set($any($event.target).checked)">
+          Je confirme le point choisi et souhaite transmettre cette demande.
+        </label>
+      </section>
+    }
+  }
+
+  <div class="form-actions">
+    <button type="button" class="btn btn-secondary" style="min-width:240px" (click)="back()">{{ backLabel() }}</button>
+    <button type="button" class="btn btn-primary" style="min-width:304px"
+            [disabled]="step() === 4 && !confirm()" (click)="next()">{{ nextLabel() }}</button>
+  </div>
+
+  <p class="note">Parcours Premium · Vous gardez la main à chaque étape.</p>
+</div>

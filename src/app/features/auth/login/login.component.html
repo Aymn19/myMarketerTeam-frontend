@@ -1,0 +1,30 @@
+<form class="auth-card" [formGroup]="form" (ngSubmit)="submit()">
+  <span class="auth-brand">myMarketerTeam</span>
+  <h1>Connexion</h1>
+  <p class="subtitle" style="margin-top:0">Accédez à votre espace myMarketerTeam.</p>
+
+  @if (failed()) {
+    <div class="auth-err">E-mail ou mot de passe incorrect.</div>
+  }
+
+  <div class="field">
+    <label for="l-email">E-mail</label>
+    <input id="l-email" type="email" formControlName="email" autocomplete="email" [class.invalid]="bad('email')">
+    <p class="hint err">{{ bad('email') ? 'Saisissez une adresse e-mail valide.' : '' }}</p>
+  </div>
+
+  <div class="field">
+    <label for="l-pass">Mot de passe</label>
+    <input id="l-pass" type="password" formControlName="password" autocomplete="current-password" [class.invalid]="bad('password')">
+    <p class="hint err">{{ bad('password') ? 'Ce champ est obligatoire.' : '' }}</p>
+  </div>
+
+  <button type="submit" class="btn btn-primary">Se connecter</button>
+
+  <div class="auth-links">
+    <a class="btn-tertiary" style="display:inline-flex;align-items:center;text-decoration:none" routerLink="/mot-de-passe-oublie">Mot de passe oublié ?</a>
+    <a class="btn-tertiary" style="display:inline-flex;align-items:center;text-decoration:none" routerLink="/inscription">Créer un compte</a>
+  </div>
+
+  <span class="note">Mode démonstration : aucun serveur n’est contacté.</span>
+</form>

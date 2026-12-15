@@ -1,0 +1,29 @@
+<aside class="sidebar">
+  <div>
+    <div class="block"><strong>myMarketerTeam</strong><small>Une équipe marketing<br>à votre service</small></div>
+    <div class="block"><strong>ATELIER NOVA</strong><small>Administrateur entreprise</small></div>
+    <nav class="nav">
+      @for (n of nav; track n.path) {
+        <a [routerLink]="n.path" routerLinkActive="active">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path [attr.d]="n.icon" />
+          </svg>{{ n.label }}
+        </a>
+      }
+    </nav>
+  </div>
+  <div class="account">
+    <span class="plan">{{ plan.isPremium() ? 'OFFRE PREMIUM' : 'OFFRE STANDARD' }}</span>
+    <span class="name">Camille Laurent</span>
+    <span class="role">Administratrice</span>
+  </div>
+</aside>
+
+<div class="main">
+  <header class="topbar">
+    <span>Administration</span>
+    <span>Atelier Nova &nbsp;·&nbsp; {{ plan.label() }}</span>
+  </header>
+  <main class="content"><router-outlet /></main>
+</div>

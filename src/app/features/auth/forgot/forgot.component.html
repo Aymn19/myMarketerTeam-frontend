@@ -1,0 +1,18 @@
+<form class="auth-card wide" [formGroup]="form" (ngSubmit)="submit()">
+  <span class="auth-brand">myMarketerTeam</span>
+  <h1>Mot de passe oublié</h1>
+  <p class="subtitle" style="margin-top:0">Saisissez l’e-mail de votre compte pour recevoir un lien de réinitialisation.</p>
+
+  @if (sent()) {
+    <div class="auth-ok">Si un compte existe avec cette adresse, un lien de réinitialisation vient d’être envoyé.</div>
+  }
+
+  <div class="field">
+    <label for="f-email">E-mail</label>
+    <input id="f-email" type="email" formControlName="email" [class.invalid]="bad">
+    <p class="hint err">{{ bad ? 'Saisissez une adresse e-mail valide.' : '' }}</p>
+  </div>
+
+  <button type="submit" class="btn btn-primary">Envoyer le lien</button>
+  <a class="btn-tertiary" style="align-self:flex-start;display:inline-flex;align-items:center;text-decoration:none" routerLink="/connexion">Retour à la connexion</a>
+</form>

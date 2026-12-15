@@ -1,0 +1,46 @@
+<div class="stack">
+  <section class="info">
+    <strong>Votre équipe propose. Vous décidez.</strong>
+    Deux directions de charte à comparer. Aucune proposition ne remplace votre identité sans votre accord.
+  </section>
+
+  <div class="proposals">
+    @for (p of props; track p.k) {
+      <article class="prop"
+               [class.chosen]="state(p.k) === 'accepted'"
+               [class.dim]="state(p.k) === 'refused' || state(p.k) === 'notkept'">
+        <span class="kicker-v">PROPOSITION {{ p.k }} · {{ label(p.k) }}</span>
+        <h2>{{ p.name }}</h2>
+        <p class="lead">{{ p.desc }}</p>
+
+        <div class="prop-prev" [class.dark]="p.dark">
+          <strong>atelier nova</strong><span>Le changement commence avec vous.</span>
+        </div>
+
+        <div class="swatches">
+          @for (c of p.colors; track c) {
+            <div class="sw"><i [style.background]="c"></i>{{ c }}</div>
+          }
+        </div>
+
+        <div style="font:400 14px/20px var(--f-text)">Montserrat pour les titres<br>Inter pour les contenus</div>
+        <p class="lead">{{ p.style }}</p>
+
+        @if (state(p.k)) {
+          <div class="decision"><span class="badge-state">{{ badge(p.k) }}</span></div>
+        } @else {
+          <div class="decision">
+            <button type="button" class="btn btn-primary" (click)="accept(p)">Accepter</button>
+            <button type="button" class="btn btn-secondary" (click)="refuse(p)">Refuser</button>
+          </div>
+        }
+      </article>
+    }
+  </div>
+
+  <p class="note">L’acceptation applique la charte choisie. Un refus conserve votre charte actuelle.</p>
+
+  @if (anyDecision()) {
+    <div><button type="button" class="btn-tertiary" (click)="brand.resetDecisions()">Revenir sur mes décisions</button></div>
+  }
+</div>

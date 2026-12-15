@@ -1,0 +1,55 @@
+<form class="stack" [formGroup]="form" (ngSubmit)="save()">
+  <section class="card">
+    <h2>Votre organisation</h2>
+    <p class="lead">Ces informations donnent à vos agents le contexte de votre activité.</p>
+
+    <div class="two">
+      <div class="field">
+        <label for="o-nom">Nom de l’organisation *</label>
+        <input id="o-nom" formControlName="nom" [class.invalid]="bad('nom')">
+        <p class="hint err">{{ bad('nom') ? 'Ce champ est obligatoire.' : '' }}</p>
+      </div>
+      <div class="field">
+        <label for="o-raison">Raison sociale *</label>
+        <input id="o-raison" formControlName="raison" [class.invalid]="bad('raison')">
+        <p class="hint err">{{ bad('raison') ? 'Ce champ est obligatoire.' : '' }}</p>
+      </div>
+    </div>
+
+    <div class="two">
+      <div class="field">
+        <label for="o-secteur">Secteur d’activité *</label>
+        <input id="o-secteur" formControlName="secteur" [class.invalid]="bad('secteur')">
+        <p class="hint err">{{ bad('secteur') ? 'Ce champ est obligatoire.' : '' }}</p>
+      </div>
+      <div class="field">
+        <label for="o-taille">Taille de l’entreprise</label>
+        <input id="o-taille" formControlName="taille">
+        <p class="hint"></p>
+      </div>
+    </div>
+
+    <div class="two">
+      <div class="field">
+        <label for="o-siret">SIRET</label>
+        <input id="o-siret" formControlName="siret">
+        <p class="hint">Exemple de données entreprise</p>
+      </div>
+      <div class="field">
+        <label for="o-desc">Description courte</label>
+        <input id="o-desc" formControlName="desc">
+        <p class="hint"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="info">
+    <strong>Un contexte partagé, des réponses plus pertinentes</strong>
+    Votre équipe IA s’appuie sur ces informations pour adapter sa stratégie à votre entreprise.
+  </section>
+
+  <div class="form-actions">
+    <button type="button" class="btn btn-secondary" style="min-width:240px" (click)="cancel()">Annuler</button>
+    <button type="submit" class="btn btn-primary" style="min-width:240px">Enregistrer</button>
+  </div>
+</form>

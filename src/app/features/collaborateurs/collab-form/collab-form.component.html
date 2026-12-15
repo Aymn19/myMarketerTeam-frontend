@@ -1,0 +1,79 @@
+<div>
+  <h1>{{ isEdit ? 'Modifier un collaborateur' : 'Créer un collaborateur' }}</h1>
+  <p class="subtitle">{{ isEdit ? 'Ajustez les informations et les autorisations.'
+                                : 'Renseignez son titre et choisissez ses permissions, indépendamment.' }}</p>
+</div>
+
+<form class="stack" [formGroup]="form" (ngSubmit)="save()">
+  <button type="button" class="back" (click)="done.emit()">‹&nbsp; Retour aux collaborateurs</button>
+
+  <section class="card">
+    <h2>Informations personnelles</h2>
+    <div class="two">
+      <div class="field">
+        <label for="f-name">Nom complet *</label>
+        <input id="f-name" formControlName="name" placeholder="Emma Dubois" [class.invalid]="invalid('name')">
+        <p class="hint err">{{ invalid('name') ? 'Le nom est obligatoire.' : '' }}</p>
+      </div>
+      <div class="field">
+        <label for="f-email">E-mail *</label>
+        <input id="f-email" type="email" formControlName="email" placeholder="emma@atelier-nova.example" [class.invalid]="invalid('email')">
+        <p class="hint err">{{ invalid('email') ? 'Saisissez une adresse e-mail valide.' : '' }}</p>
+      </div>
+    </div>
+    <div class="field">
+      <label for="f-title">Titre</label>
+      <input id="f-title" formControlName="title" placeholder="Responsable marketing">
+      <p class="hint">Le titre est affiché dans l'interface. Les autorisations viennent uniquement des permissions cochées.</p>
+    </div>
+    <div class="suggest">Suggestions :
+      @for (t of TITLES; track t) {
+        <button type="button" class="btn-tertiary" (click)="setTitle(t)">{{ t }}</button>
+      }
+    </div>
+  </section>
+
+  <section class="card perm-card">
+    <div class="perm-head">
+      <h2>Permissions</h2>
+      <button type="button" class="btn-tertiary" style="min-width:224px" (click)="menuOpen.set(true)">Appliquer un modèle</button>
+    </div>
+    <p style="font:400 14px/20px var(--f-text);color:var(--muted)">Un niveau par domaine. « Modification » permet de modifier, valider ou refuser.</p>
+
+    <div>
+      @for (d of DOMAINS; track d) {
+        <div class="perm-row">
+          <span>{{ d }}</span>
+          <div class="levels">
+            @for (l of LEVELS; track l) {
+              <button type="button" class="lvl" [class.on]="form.controls.levels.value[d] === l" (click)="setLevel(d, l)">{{ l }}</button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (menuOpen()) {
+      <div class="menu">
+        <div class="menu-head">Modèles de permissions
+          <button type="button" class="btn-tertiary" style="height:32px" (click)="menuOpen.set(false)">Fermer</button>
+        </div>
+        @for (k of modelKeys; track k) {
+          <div class="menu-item">
+            <button type="button" class="btn-tertiary" (click)="applyModel(k)">{{ k }}</button>
+            <span>{{ MODELS[k].d }}</span>
+          </div>
+        }
+        <p class="note">Autres domaines : aucun accès. Le titre reste inchangé et chaque niveau reste modifiable.</p>
+      </div>
+    }
+  </section>
+
+  <section class="scope"><strong>Un seul rôle système : Collaborateur</strong>
+    Les collaborateurs n’accèdent pas à l’administration de l’entreprise. Vous pourrez modifier leurs permissions à tout moment.</section>
+
+  <div class="form-actions">
+    <button type="button" class="btn btn-secondary" (click)="done.emit()">Annuler</button>
+    <button type="submit" class="btn btn-primary">{{ isEdit ? 'Enregistrer les modifications' : 'Créer le collaborateur' }}</button>
+  </div>
+</form>

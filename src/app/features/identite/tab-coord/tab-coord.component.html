@@ -1,0 +1,78 @@
+<form class="stack" [formGroup]="form" (ngSubmit)="save()">
+  <section class="card">
+    <h2>Où vous trouver et vous joindre</h2>
+
+    <div class="two">
+      <div class="field">
+        <label for="c-adresse">Adresse *</label>
+        <input id="c-adresse" formControlName="adresse" [class.invalid]="bad('adresse')">
+        <p class="hint err">{{ bad('adresse') ? 'Ce champ est obligatoire.' : '' }}</p>
+      </div>
+      <div class="field">
+        <label for="c-compl">Complément d’adresse</label>
+        <input id="c-compl" formControlName="compl">
+        <p class="hint"></p>
+      </div>
+    </div>
+
+    <div class="two">
+      <div class="field">
+        <label for="c-cp">Code postal *</label>
+        <input id="c-cp" formControlName="cp" [class.invalid]="bad('cp')">
+        <p class="hint err">{{ bad('cp') ? 'Ce champ est obligatoire.' : '' }}</p>
+      </div>
+      <div class="field">
+        <label for="c-ville">Ville *</label>
+        <input id="c-ville" formControlName="ville" [class.invalid]="bad('ville')">
+        <p class="hint err">{{ bad('ville') ? 'Ce champ est obligatoire.' : '' }}</p>
+      </div>
+    </div>
+
+    <div class="two">
+      <div class="field">
+        <label for="c-pays">Pays *</label>
+        <input id="c-pays" formControlName="pays" [class.invalid]="bad('pays')">
+        <p class="hint err">{{ bad('pays') ? 'Ce champ est obligatoire.' : '' }}</p>
+      </div>
+      <div class="field">
+        <label for="c-tel">Téléphone</label>
+        <input id="c-tel" formControlName="tel">
+        <p class="hint"></p>
+      </div>
+    </div>
+
+    <div class="two">
+      <div class="field">
+        <label for="c-email">E-mail de contact *</label>
+        <input id="c-email" type="email" formControlName="email" [class.invalid]="bad('email')">
+        <p class="hint err">{{ bad('email') ? 'Saisissez une adresse e-mail valide.' : '' }}</p>
+      </div>
+      <div class="field">
+        <label for="c-site">Site web</label>
+        <input id="c-site" formControlName="site">
+        <p class="hint"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3 class="h3">Vos réseaux sociaux</h3>
+    <div class="two">
+      <div class="field">
+        <label for="c-linkedin">LinkedIn</label>
+        <input id="c-linkedin" formControlName="linkedin">
+        <p class="hint"></p>
+      </div>
+      <div class="field">
+        <label for="c-instagram">Instagram</label>
+        <input id="c-instagram" formControlName="instagram">
+        <p class="hint"></p>
+      </div>
+    </div>
+  </section>
+
+  <div class="form-actions">
+    <button type="button" class="btn btn-secondary" style="min-width:240px" (click)="cancel()">Annuler</button>
+    <button type="submit" class="btn btn-primary" style="min-width:240px">Enregistrer</button>
+  </div>
+</form>

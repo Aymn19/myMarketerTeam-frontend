@@ -1,0 +1,63 @@
+<form class="stack" [formGroup]="form" (ngSubmit)="save()">
+  <section class="card">
+    <h2>01 / Logo</h2>
+    <div class="upload">
+      <div class="logo-prev">
+        @if (brand.logoUrl()) {
+          <img [src]="brand.logoUrl()" alt="Logo importé">
+        } @else {
+          atelier nova
+        }
+        <small>Aperçu · {{ brand.logoName() }}</small>
+      </div>
+      <div class="drop">
+        <strong>Déposez votre logo ici</strong>
+        <span>SVG, PNG ou JPG · Conserver les proportions</span>
+        <button type="button" class="btn btn-secondary" style="min-width:240px" (click)="pick.click()">Téléverser un logo</button>
+        <input #pick type="file" accept=".svg,.png,.jpg,.jpeg" hidden (change)="onLogo($event)">
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>02 / Charte graphique</h2>
+    <div class="swatches">
+      @for (c of brand.colors(); track $index) {
+        <div class="sw"><i [style.background]="c"></i>{{ c.toUpperCase() }}</div>
+      }
+    </div>
+    <div class="two" style="font:400 14px/20px var(--f-text)">
+      <span>Titres : Montserrat SemiBold</span><span>Texte : Inter Regular</span>
+    </div>
+    <div class="field">
+      <label for="b-regles">Règles graphiques</label>
+      <textarea id="b-regles" formControlName="regles" style="min-height:68px"></textarea>
+      <p class="hint"></p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>03 / Vision, valeurs et objectifs</h2>
+    <div class="two">
+      <div class="field">
+        <label for="b-vision">Vision</label>
+        <textarea id="b-vision" formControlName="vision" style="min-height:72px"></textarea>
+        <p class="hint"></p>
+      </div>
+      <div class="field">
+        <label for="b-valeurs">Valeurs</label>
+        <textarea id="b-valeurs" formControlName="valeurs" style="min-height:72px"></textarea>
+        <p class="hint"></p>
+      </div>
+    </div>
+    <div class="field">
+      <label for="b-objectifs">Objectifs</label>
+      <textarea id="b-objectifs" formControlName="objectifs" style="min-height:68px"></textarea>
+      <p class="hint"></p>
+    </div>
+  </section>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary" style="min-width:240px">Enregistrer</button>
+  </div>
+</form>
