@@ -1,0 +1,10 @@
+name: mymarketerteam-frontend
+
+services:
+  frontend:
+    build: .
+    image: mmt-frontend:local
+    container_name: mymarketerteam-frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4200:80"
