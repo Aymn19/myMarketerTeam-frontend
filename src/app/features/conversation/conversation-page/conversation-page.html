@@ -1,0 +1,115 @@
+@if (active(); as c) {
+  <header class="bar">
+    <h1 class="title">{{ c.title }}</h1>
+  </header>
+
+  <div class="messages" #list aria-live="polite">
+    <div class="column">
+      @for (m of c.messages; track m.id) {
+        <article class="msg" [class.user]="m.from === 'user'">
+          @if (m.from === 'ia') { <div class="who">Équipe IA</div> }
+          @if (m.files?.length) {
+            <ul class="files sent">
+              @for (f of m.files; track $index) {
+                <li class="file"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="fileIcon" /></svg><span>{{ f }}</span></li>
+              }
+            </ul>
+          }
+          @if (m.text) { <p>{{ m.text }}</p> }
+          <time>{{ time(m.at) }}</time>
+        </article>
+      }
+      @if (typing()) {
+        <div class="msg thinking" role="status">
+          <span class="spark live" aria-hidden="true"></span>
+          <span class="thinking-text">L’équipe IA réfléchit…</span>
+        </div>
+      }
+    </div>
+  </div>
+}
+
+<div class="dock" [class.center]="!active()">
+  @if (!active()) {
+    <div class="hello">
+      <span class="spark" aria-hidden="true"></span>
+      <h1>Bonjour {{ firstName() }}, que préparons-nous aujourd’hui ?</h1>
+    </div>
+  }
+
+  @if (voiceMode()) {
+    <div class="voice-bar" role="status">
+      <span class="wave" [class.on]="listening() || speaking()" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="grow">{{ voiceStatus() }}</span>
+      @if (speaking()) {
+        <button type="button" class="voice-link" (click)="interrupt()">Interrompre</button>
+      }
+      <button type="button" class="voice-link" (click)="toggleVoiceMode()">Terminer</button>
+    </div>
+  }
+
+  <div class="composer" [class.listening]="listening()">
+    @if (files().length) {
+      <ul class="files">
+        @for (f of files(); track f) {
+          <li class="file">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="fileIcon" /></svg>
+            <span>{{ f.name }}</span>
+            <button type="button" class="file-x" [attr.aria-label]="'Retirer ' + f.name" (click)="removeFile(f)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+
+    <textarea
+      #box
+      rows="1"
+      aria-label="Votre message"
+      [placeholder]="voiceMode() ? 'Parlez, ou écrivez votre message…' : listening() ? 'Je vous écoute…' : active() ? 'Répondre à l’équipe IA…' : 'Comment l’équipe IA peut-elle vous aider ?'"
+      [value]="draft()"
+      (input)="onInput(box)"
+      (keydown.enter)="onEnter($event)"></textarea>
+
+    <div class="tools">
+      <button type="button" class="tool" aria-label="Joindre des fichiers" title="Joindre des fichiers" (click)="picker.click()">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l8-8" />
+        </svg>
+      </button>
+      <input #picker type="file" multiple hidden (change)="addFiles(picker)">
+
+      <span class="grow"></span>
+
+      <button type="button" class="tool mic" [class.on]="listening() && !voiceMode()" [attr.aria-pressed]="listening() && !voiceMode()"
+              [disabled]="voiceMode()"
+              [attr.aria-label]="listening() ? 'Arrêter la dictée' : 'Dicter un message'"
+              [title]="listening() ? 'Arrêter la dictée' : 'Dicter un message'"
+              (click)="toggleDictation()">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" />
+        </svg>
+      </button>
+      <button type="button" class="tool voice" [class.on]="voiceMode()" [attr.aria-pressed]="voiceMode()"
+              [attr.aria-label]="voiceMode() ? 'Désactiver le dialogue vocal' : 'Activer le dialogue vocal'"
+              [title]="voiceMode() ? 'Désactiver le dialogue vocal' : 'Activer le dialogue vocal'"
+              (click)="toggleVoiceMode()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" /></svg>
+      </button>
+      <button type="button" class="send" [disabled]="!canSend()" (click)="send()" aria-label="Envoyer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+      </button>
+    </div>
+  </div>
+
+  @if (!active()) {
+    <div class="chips">
+      @for (s of suggestions; track s) {
+        <button type="button" class="chip" (click)="useSuggestion(s)">{{ s }}</button>
+      }
+    </div>
+  } @else {
+    <p class="disclaimer">L’équipe IA peut se tromper. Vérifiez les informations importantes.</p>
+  }
+</div>

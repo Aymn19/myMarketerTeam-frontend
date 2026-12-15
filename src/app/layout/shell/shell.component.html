@@ -1,18 +1,99 @@
 <aside class="sidebar">
-  <div>
+  <div class="side-top">
     <div class="block"><strong>myMarketerTeam</strong><small>Une équipe marketing<br>à votre service</small></div>
     <div class="block"><strong>ATELIER NOVA</strong><small>Administrateur entreprise</small></div>
     <nav class="nav">
-      @for (n of nav; track n.path) {
-        <a [routerLink]="n.path" routerLinkActive="active">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path [attr.d]="n.icon" />
-          </svg>{{ n.label }}
-        </a>
-      }
+      <a routerLink="dashboard" routerLinkActive="active">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path [attr.d]="dashboardIcon" />
+        </svg>Dashboard
+      </a>
+
+      <a routerLink="conversation" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path [attr.d]="newChatIcon" />
+        </svg>Nouvelle conversation
+      </a>
     </nav>
+
+    <!-- Historique des conversations, façon Claude -->
+    <section class="recents" aria-labelledby="recents-title">
+      <h2 id="recents-title" class="recents-title">Récents</h2>
+      @for (g of conv.groups(); track g.label) {
+        <div class="recents-group">
+          <h3 class="recents-label">{{ g.label }}</h3>
+          <ul>
+            @for (c of g.items; track c.id) {
+              <li class="chat-item" [class.menu-open]="menuId() === c.id">
+                @if (editingId() === c.id) {
+                  <input #ren class="chat-rename" [value]="c.title" aria-label="Nouveau titre"
+                         (keydown.enter)="saveRename(c.id, ren.value)"
+                         (keydown.escape)="editingId.set(null)"
+                         (blur)="saveRename(c.id, ren.value)">
+                } @else {
+                  <a class="chat-link" [routerLink]="['/conversation', c.id]" routerLinkActive="active"
+                     [title]="c.title">
+                    <span class="chat-title">{{ c.title }}</span>
+                    @if (conv.pendingId() === c.id) { <span class="chat-busy" aria-label="Réponse en cours"></span> }
+                  </a>
+                  <button type="button" class="chat-more" aria-label="Options de la conversation"
+                          aria-haspopup="menu" [attr.aria-expanded]="menuId() === c.id"
+                          (click)="toggleMenu(c.id, $event)">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
+                    </svg>
+                  </button>
+                  @if (menuId() === c.id) {
+                    <div class="chat-menu" role="menu" (click)="$event.stopPropagation()">
+                      <button type="button" role="menuitem" (click)="startRename(c.id)">Renommer</button>
+                      <button type="button" role="menuitem" class="danger" (click)="askDelete(c.id, c.title)">Supprimer</button>
+                    </div>
+                  }
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      } @empty {
+        <p class="recents-empty">Vos conversations apparaîtront ici.</p>
+      }
+    </section>
   </div>
+
+  <nav class="nav nav-bottom" aria-label="Paramètres">
+    <button type="button"
+            [class.active]="inSettings() && !settingsOpen()"
+            [attr.aria-expanded]="settingsOpen()"
+            aria-controls="menu-parametres"
+            (click)="toggleSettings()">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path [attr.d]="settingsIcon" />
+      </svg>
+      <span class="grow">Paramètres</span>
+      <svg class="chevron" [class.open]="settingsOpen()" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+           aria-hidden="true">
+        <path d="M6 9l6 6 6-6" />
+      </svg>
+    </button>
+
+    @if (settingsOpen()) {
+      <div class="submenu" id="menu-parametres">
+        @for (n of settings; track n.path) {
+          <a [routerLink]="n.path" routerLinkActive="active">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path [attr.d]="n.icon" />
+            </svg>{{ n.label }}
+          </a>
+        }
+      </div>
+    }
+  </nav>
+
   <div class="account">
     <span class="plan">{{ plan.isPremium() ? 'OFFRE PREMIUM' : 'OFFRE STANDARD' }}</span>
     <span class="name">Camille Laurent</span>

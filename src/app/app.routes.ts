@@ -33,7 +33,11 @@ export const routes: Routes = [
     component: ShellComponent,
     canActivate: [authGuard],
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'identite' },
+      { path: '', pathMatch: 'full', redirectTo: 'conversation' },
+      { path: 'conversation', title: 'Conversation',
+        loadComponent: () => import('./features/conversation/conversation-page/conversation-page').then(m => m.ConversationPage) },
+      { path: 'conversation/:id', title: 'Conversation',
+        loadComponent: () => import('./features/conversation/conversation-page/conversation-page').then(m => m.ConversationPage) },
       { path: 'identite', title: 'Identité de marque',
         loadComponent: () => import('./features/identite/identite-page/identite-page.component').then(m => m.IdentitePageComponent) },
       { path: 'collaborateurs', title: 'Collaborateurs',
@@ -44,6 +48,8 @@ export const routes: Routes = [
         loadComponent: () => import('./features/restauration/resto-page/resto-page.component').then(m => m.RestoPageComponent) },
       { path: 'contact', title: 'Contact plateforme',
         loadComponent: () => import('./features/contact/contact-page/contact-page.component').then(m => m.ContactPageComponent) },
+      { path: 'dashboard', title: 'Dashboard',
+        loadComponent: () => import('./features/dashboard/dashboard-page/dashboard-page.component').then(m => m.DashboardPageComponent) },
     ]
   },
   { path: '**', redirectTo: '' }
