@@ -1,0 +1,67 @@
+# Frontend officiel myMarketerTeam.
+# Sert l'application et transmet /v1/ à la plateforme existante, sans la modifier.
+# ${MMT_API} : adresse de la plateforme vue depuis le conteneur (voir compose.yaml).
+# La syntaxe ${...} est remplacée au démarrage par l'image nginx (envsubst).
+
+server_tokens off;
+
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Mêmes règles que l'ancienne interface : aucune origine tierce, micro pour soi seul.
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "same-origin" always;
+    add_header Permissions-Policy "camera=(), geolocation=(), microphone=(self)" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+
+    # La charte peut peser 20 Mo.
+    client_max_body_size 21m;
+
+    # ^~ : toute adresse sous /v1/ va à l'API, même /v1/fichiers/<id>.png.
+    location ^~ /v1/ {
+        proxy_pass ${MMT_API};
+        proxy_http_version 1.1;
+        proxy_ssl_server_name on;
+        proxy_ssl_verify off;            # certificat local de la plateforme
+        proxy_set_header Host ${MMT_API_HOTE};
+        proxy_set_header X-Forwarded-For $remote_addr;
+        # Suivi des tâches en direct (SSE) : pas de mise en tampon.
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+
+        # Fichiers de la conversation et médias : 200 Mo au plus, transmis au fil de l'eau.
+        location ~ ^/v1/(conversations/[0-9a-f-]+/fichiers|medias)$ {
+            client_max_body_size 201m;
+            proxy_request_buffering off;
+            proxy_pass ${MMT_API};
+            proxy_http_version 1.1;
+            proxy_ssl_server_name on;
+            proxy_ssl_verify off;
+            proxy_set_header Host ${MMT_API_HOTE};
+            proxy_set_header X-Forwarded-For $remote_addr;
+            proxy_read_timeout 600s;
+        }
+    }
+
+    location = /sante {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    # Application monopage : toute route inconnue renvoie index.html.
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Fichiers compilés (noms avec empreinte) : cache long.
+    location ~* \.(?:js|css|woff2?|ttf|svg|png|jpe?g|gif|ico|webp)$ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+}

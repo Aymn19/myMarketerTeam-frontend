@@ -1,21 +1,22 @@
-import { Component, ElementRef, HostListener, effect, inject, signal, viewChild } from '@angular/core';
+import { UpperCasePipe } from '@angular/common';
+import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
-import { ConfirmService } from '../../core/services/confirm.service';
+import { AuthService } from '../../core/services/auth.service';
 import { ConversationService } from '../../core/services/conversation.service';
 import { PlanService } from '../../core/services/plan.service';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, UpperCasePipe],
   templateUrl: './shell.component.html',
   styles: [`:host{display:flex;min-height:100vh;width:100%}`]
 })
 export class ShellComponent {
   plan = inject(PlanService);
+  auth = inject(AuthService);
   conv = inject(ConversationService);
-  private confirm = inject(ConfirmService);
   private router = inject(Router);
 
   settingsIcon = 'M4 7h9M17 7h3M4 17h3M11 17h9M15 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M5 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0';
@@ -41,12 +42,10 @@ export class ShellComponent {
   inSettings = signal(this.matches(this.router.url));
   settingsOpen = signal(this.inSettings());
 
-  /** Conversation dont le menu « ⋯ » est ouvert / dont le titre est en cours d'édition. */
-  menuId = signal<number | null>(null);
-  editingId = signal<number | null>(null);
-  private renameInput = viewChild<ElementRef<HTMLInputElement>>('ren');
-
   constructor() {
+    // Historique, agents et préférences de voix : chargés une fois, après la connexion.
+    void this.conv.load();
+
     // À chaque navigation (lien direct, rafraîchissement, clic), on met à jour l'état.
     this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd), takeUntilDestroyed())
@@ -55,56 +54,16 @@ export class ShellComponent {
         this.inSettings.set(inside);
         if (inside) this.settingsOpen.set(true);
       });
-
-    // Le champ de renommage prend le focus avec le texte sélectionné.
-    effect(() => {
-      const el = this.renameInput()?.nativeElement;
-      if (el) { el.focus(); el.select(); }
-    });
-  }
-
-  @HostListener('document:click')
-  @HostListener('document:keydown.escape')
-  closeMenu() {
-    this.menuId.set(null);
-  }
-
-  toggleMenu(id: number, ev: Event) {
-    ev.preventDefault();
-    ev.stopPropagation();
-    this.menuId.update(cur => cur === id ? null : id);
-  }
-
-  startRename(id: number) {
-    this.menuId.set(null);
-    this.editingId.set(id);
-  }
-
-  saveRename(id: number, title: string) {
-    if (this.editingId() !== id) return; // déjà validé (Entrée puis blur)
-    this.conv.rename(id, title);
-    this.editingId.set(null);
-  }
-
-  askDelete(id: number, title: string) {
-    this.menuId.set(null);
-    this.confirm.open({
-      kicker: 'SUPPRESSION DÉFINITIVE', kickerColor: 'var(--error)',
-      title: 'Supprimer cette conversation ?',
-      body: `« ${title} » et tous ses messages seront supprimés.`,
-      note: 'Cette action est définitive.',
-      noteBg: 'var(--error-bg)', noteColor: 'var(--error)',
-      confirmLabel: 'Supprimer', confirmClass: 'btn-danger',
-      onConfirm: () => {
-        const wasOpen = this.router.url === '/conversation/' + id;
-        this.conv.remove(id);
-        if (wasOpen) this.router.navigate(['/conversation']);
-      }
-    });
   }
 
   toggleSettings() {
     this.settingsOpen.update(open => !open);
+  }
+
+  async logout() {
+    await this.auth.logout();
+    this.conv.reset();
+    await this.router.navigateByUrl('/connexion');
   }
 
   private matches(url: string) {

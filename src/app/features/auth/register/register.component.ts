@@ -1,12 +1,29 @@
 import { Component, inject, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import { AuthService } from '../../../core/services/auth.service';
+import { RouterLink } from '@angular/router';
+import { Api, lireErreur } from '../../../core/api/api';
+import { Offre } from '../../../core/api/modeles';
+
+/** Motif de téléphone accepté par le serveur (MOTIF_TELEPHONE). */
+export const TELEPHONE = /^\+?[0-9][0-9 ().-]{5,24}$/;
+
+/** Pays ouverts à l'inscription (code ISO). */
+export const PAYS = [
+  { code: 'TN', nom: 'Tunisie' },
+  { code: 'CG', nom: 'Congo (Brazzaville)' },
+];
+
+export const OFFRES: { code: Offre; nom: string; detail: string }[] = [
+  { code: 'free', nom: 'Gratuite', detail: 'Une publication par semaine, équipe d’agents réduite, Facebook uniquement.' },
+  { code: 'standard', nom: 'Standard', detail: 'Toute l’équipe d’agents, publications sans limite.' },
+  { code: 'premium', nom: 'Premium', detail: 'Tout le Standard, environnement dédié à votre entreprise.' },
+];
 
 // Vérifie que les deux mots de passe sont identiques
 const sameAsPassword = (g: AbstractControl): ValidationErrors | null =>
   g.get('password')?.value === g.get('confirm')?.value ? null : { mismatch: true };
 
+/** Étape 1 de l'inscription : POST /v1/inscription, puis lien de confirmation par e-mail. */
 @Component({
   selector: 'app-register',
   imports: [ReactiveFormsModule, RouterLink],
@@ -14,24 +31,36 @@ const sameAsPassword = (g: AbstractControl): ValidationErrors | null =>
 })
 export class RegisterComponent {
   private fb = inject(FormBuilder);
-  private auth = inject(AuthService);
-  private router = inject(Router);
+  private api = inject(Api);
 
-  countries = ['Tunisie', 'France', 'Algérie', 'Maroc', 'Belgique', 'Suisse', 'Canada', 'Sénégal', 'Côte d’Ivoire'];
-  plan = signal<'standard' | 'premium'>('standard');
+  countries = PAYS;
+  offers = OFFRES;
+  plan = signal<Offre>('standard');
   submitted = signal(false);
-  duplicate = signal(false);
+  busy = signal(false);
+  error = signal('');
+  sent = signal('');
+  accordVersion = signal('');
 
   form = this.fb.nonNullable.group({
-    name: ['', Validators.required],
+    prenom: ['', Validators.required],
+    nom: ['', Validators.required],
     email: ['', [Validators.required, Validators.email]],
+    telephone: ['', [Validators.required, Validators.pattern(TELEPHONE)]],
     org: ['', Validators.required],
-    country: ['Tunisie', Validators.required],
-    password: ['', [Validators.required, Validators.minLength(10)]],
-    confirm: ['', Validators.required]
+    country: ['TN', Validators.required],
+    password: ['', [Validators.required, Validators.minLength(12)]],
+    confirm: ['', Validators.required],
+    accord: [false, Validators.requiredTrue],
   }, { validators: sameAsPassword });
 
-  bad(c: 'name' | 'email' | 'org' | 'password' | 'confirm') {
+  constructor() {
+    this.api.get<{ version: string }>('/inscription/accord')
+      .then(a => this.accordVersion.set(a.version))
+      .catch(e => this.error.set(lireErreur(e).message));
+  }
+
+  bad(c: 'prenom' | 'nom' | 'email' | 'telephone' | 'org' | 'password' | 'confirm' | 'accord') {
     return this.submitted() && this.form.controls[c].invalid;
   }
 
@@ -39,16 +68,27 @@ export class RegisterComponent {
     return this.submitted() && this.form.hasError('mismatch') && !!this.form.controls.confirm.value;
   }
 
-  submit() {
+  async submit() {
     this.submitted.set(true);
-    this.duplicate.set(false);
-    if (this.form.invalid) return;
+    this.error.set('');
+    if (this.form.invalid || this.busy()) return;
+    if (!this.accordVersion()) {
+      this.error.set('L’accord d’utilisation n’a pas pu être chargé. Rechargez la page.');
+      return;
+    }
     const v = this.form.getRawValue();
-    if (this.auth.emailExists(v.email)) { this.duplicate.set(true); return; }
-    this.auth.register({
-      name: v.name.trim(), email: v.email.trim(), org: v.org.trim(),
-      country: v.country, password: v.password, plan: this.plan()
-    });
-    this.router.navigateByUrl('/identite');
+    this.busy.set(true);
+    try {
+      const r = await this.api.post<{ message: string }>('/inscription', {
+        prenom: v.prenom.trim(), nom: v.nom.trim(), email: v.email.trim(), telephone: v.telephone.trim(),
+        nom_organisation: v.org.trim(), pays: v.country, mot_de_passe: v.password, offre: this.plan(),
+        accord_accepte: true, accord_version: this.accordVersion(),
+      });
+      this.sent.set(r.message);
+    } catch (e) {
+      this.error.set(lireErreur(e).message);
+    } finally {
+      this.busy.set(false);
+    }
   }
 }

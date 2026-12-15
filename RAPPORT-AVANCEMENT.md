@@ -1,101 +1,170 @@
-# Rapport d'avancement : interface Conversation et navigation
+# Rapport d'avancement : interface Conversation et intégration avec le backend
 
 Branche : `feature/conversation-ui`, partie de `master` (`3f69b58`).
-Ce document est mis à jour à chaque avancement : la dernière étape est en tête du journal (section 5).
+Ce document est mis à jour à chaque avancement : la dernière étape est en tête du journal (section 6).
 
 ## 1. En résumé
 
-La page Conversation a été refaite sur le modèle de Claude : historique des conversations
-dans la sidebar, écran d'accueil, zone de saisie avec pièces jointes, dictée et dialogue
-vocal, indicateur de réflexion animé. Une page Dashboard a été ajoutée.
+Le frontend est maintenant branché sur l'API de la plateforme (`myMarketerTeam-backend`)
+pour la connexion, l'inscription, le mot de passe oublié, la sidebar, la page Conversation
+et le Dashboard. **Le code du backend n'a pas été modifié.**
 
-**Tout fonctionne encore sur des données locales.** Plusieurs choix de cette maquette
-contredisent les règles du backend (section 4) : ils doivent être remplacés par les appels
-à l'API avant toute mise en service.
+Les écarts relevés le 15 décembre sont corrigés :
+
+- la voix ne passe plus par Google ou Microsoft, mais par la plateforme ;
+- l'historique ne reste plus dans le navigateur : il vient de l'API ;
+- les pièces jointes sont réellement envoyées ;
+- l'attente de réponse suit l'état réel des messages.
+
+**Rien n'a encore été testé contre un serveur qui tourne** : la plateforme n'était pas
+démarrée sur ce poste. Les appels ont été écrits d'après le code du backend et de
+l'ancienne interface (section 5).
 
 ## 2. État de chaque élément
 
-| Élément | État | Remarque |
+| Élément | État | API |
 |---|---|---|
-| Sidebar : Dashboard, Nouvelle conversation, Récents, Paramètres en bas | ✅ Fait | Paramètres replié par défaut, s'ouvre sur ses pages |
-| Historique groupé par période, renommer, supprimer | ✅ Fait (local) | À brancher sur `GET/POST /conversations` |
-| Écran d'accueil et fil de discussion | ✅ Fait (local) | Réponse de l'IA simulée en 1,2 s |
-| Indicateur « L'équipe IA réfléchit… » (losange animé) | ✅ Fait | À relier à l'attente réelle d'une réponse |
-| Pièces jointes | ⚠️ Interface seule | Rien n'est envoyé : seul le nom du fichier est gardé |
-| Dictée (micro) | ⚠️ À remplacer | Utilise la reconnaissance vocale du navigateur (voir 4a) |
-| Dialogue vocal (activer / désactiver) | ⚠️ À remplacer | Idem, plus la synthèse vocale du navigateur |
-| Dashboard | 🟡 Page vide | Prévu : tableau de bord d'accueil (`GET /entreprise/offre`, `GET /questionnaire`) |
+| Session (jeton en mémoire, cookie de rafraîchissement, reprise au démarrage) | ✅ Branché | `POST /auth/rafraichissement`, `GET /moi` |
+| Connexion | ✅ Branché | `POST /auth/connexion` |
+| Déconnexion (carte du compte, sidebar) | ✅ Nouveau | `POST /auth/deconnexion` |
+| Inscription : prénom, nom, téléphone, pays TN/CG, 3 offres, accord obligatoire | ✅ Branché | `GET /inscription/accord`, `POST /inscription` |
+| Mot de passe oublié | ✅ Branché | `POST /auth/mot-de-passe-oublie` |
+| Sidebar : vraie entreprise, vrai nom, vraie offre | ✅ Branché | `GET /moi` |
+| Historique des conversations, groupé par période | ✅ Branché | `GET /conversations` |
+| Fil de discussion : agents (prénom, titre, couleur), fichiers, photos, refus, sources | ✅ Branché | `GET /conversations/{id}/messages`, `GET /agents` |
+| Envoi d'un message, réponse aux questions à choix | ✅ Branché | `POST /conversations`, `POST …/messages` (`repond_a`) |
+| Indicateur « L'équipe IA réfléchit… » | ✅ Branché | Étapes `recu`, `routage`, `agent`, `collaboration`, `mission` ; relecture toutes les 2 s |
+| Pièces jointes, avec progression (10 par message, 200 Mo chacune) | ✅ Branché | `POST …/fichiers?nom=` |
+| Dictée (micro) : transcription placée dans la zone de saisie | ✅ Branché | `POST …/vocal`, `GET /taches/{id}`, `GET …/brouillons/{id}` |
+| Bouton « Écouter » sous chaque réponse | ✅ Nouveau | `POST …/messages/{id}/lecture`, `DELETE` après écoute |
+| Dialogue vocal (activer / désactiver) | ✅ Branché | Préférence `lecture_auto` (`GET/PUT /moi/preferences`) |
+| Dashboard : jetons d'IA du mois, agents, publications, réseaux | ✅ Branché | `GET /entreprise/offre` |
+| Renommer / supprimer une conversation | ❌ Retiré | Le serveur ne le permet pas |
+| Identité, Collaborateurs, Consommation, Restauration, Contact | ⚠️ Encore la maquette | Voir section 7 |
 
-## 3. Fichiers concernés
+## 3. Choix techniques
+
+### Couche d'accès au serveur (`src/app/core/api/`)
 
 | Fichier | Rôle |
 |---|---|
-| `src/app/core/services/conversation.service.ts` | Nouveau. Conversations, messages, groupes par période, état « réponse en cours » et dialogue vocal |
-| `src/app/features/conversation/conversation-page/` | Page refaite : accueil, fil, saisie, fichiers, voix |
-| `src/app/features/dashboard/dashboard-page/` | Nouvelle page |
-| `src/app/layout/shell/shell.component.*` | Sidebar réorganisée, historique, menu ⋯ |
-| `src/app/app.routes.ts` | Routes `conversation`, `conversation/:id`, `dashboard` |
-| `src/app/app.config.ts` | `withComponentInputBinding()` pour lire `:id` en `input()` |
-| `src/styles.scss` | Styles de la sidebar. Les anciens styles de la page Conversation ont été déplacés dans le composant |
-| `angular.json` | Seuil d'avertissement des styles par composant porté de 4 à 6 Ko (erreur toujours à 8 Ko) |
+| `api.ts` | Classe `Api` (`get`, `post`, `put`, `patch`, `supprimer`, `posterFichier`), toujours sous `/v1`. `lireErreur(e)` renvoie `{code, message}` : le message du serveur, en français, s'affiche tel quel. |
+| `session.ts` | `Session` : jeton **en mémoire** (jamais dans le `localStorage`), profil, permissions (`peut()`), rafraîchissement unique en cas de `401`. Intercepteurs `intercepteurJeton` et `intercepteurTunnel` (ngrok). Gardes `connexionRequise` et `deconnexionRequise`. |
+| `modeles.ts` | Types des réponses de l'API, repris de l'ancienne interface. |
+| `interface-complete.ts` | Lien vers l'ancienne interface, pour les écrans pas encore repris. |
 
-## 4. Écarts avec le backend (rapport d'intégration du 15 décembre 2026)
+`AuthService` et `PlanService` gardent leur nom pour ne pas casser les écrans existants,
+mais lisent la session : `displayName`, `firstName`, `organisation`, `roleLabel`, `can()`.
 
-### a) La voix ne doit pas quitter la plateforme
+### Voix
 
-La reconnaissance vocale de Chrome et Edge envoie l'audio à Google ou à Microsoft. Le
-backend l'interdit : « l'audio part à la plateforme, jamais ailleurs ». À remplacer par :
+- **Enregistrement :** `MediaRecorder` dans le navigateur (`voice-recorder.ts`). L'audio
+  ne part que vers la plateforme. Durée maximale : 2 minutes.
+- **Fin de parole en dialogue vocal :** détectée localement avec Web Audio. Le message
+  part après 1,5 s de silence ; sans parole pendant 20 s, le dialogue se met en pause et
+  propose « Parler ».
+- **Lecture :** la plateforme produit l'audio (Piper) quand `lecture_auto` est activé.
+  Après l'écoute, le frontend demande sa suppression.
+- **Supprimé :** la reconnaissance vocale (Web Speech) et la synthèse vocale du navigateur.
 
-- **Dictée :** enregistrement `MediaRecorder` → `POST /conversations/{id}/vocal?langue=` →
-  suivi `GET /taches/{id}` → texte dans `GET /conversations/{id}/brouillons/{brouillon_id}`.
-- **Lecture à voix haute :** `POST /conversations/{id}/messages/{id}/lecture`, puis
-  suppression de l'audio par `DELETE` après écoute.
-- **Bouton dialogue vocal :** préférence `lecture_auto` dans `GET/PUT /moi/preferences`
-  (avec `langue_voix` et `vitesse_voix`).
+### Une seule route pour la conversation
 
-### b) L'historique ne doit pas rester dans le navigateur
+`/conversation` et `/conversation/:id` passent par la même route (`conversationMatcher`).
+Quand une conversation est créée par un premier fichier ou un premier message vocal, la
+page n'est pas recréée, et l'envoi en cours n'est pas perdu.
 
-Les conversations sont aujourd'hui dans le `localStorage`. À remplacer par
-`GET/POST /conversations` et `GET/POST /conversations/{id}/messages`. Le modèle change :
-`id` est une chaîne (pas un nombre), `titre` / `cree_le` / `modifie_le` remplacent
-`title` / `updatedAt`, et c'est le serveur qui donne son titre à la conversation.
+### Service et déploiement
 
-### c) Les pièces jointes doivent être envoyées
+- **Nginx** (`nginx/default.conf.template`) : transmet `/v1/` à la plateforme
+  (`MMT_API`, par défaut `https://host.docker.internal`, c'est-à-dire l'ancienne interface
+  sur le port 443). Il reprend ses règles :
+  - en-têtes de sécurité, CSP sans origine tierce, micro autorisé pour le site seul ;
+  - 200 Mo pour les fichiers de la conversation, sans mise en tampon ;
+  - `/sante` pour le contrôle de santé.
+- **compose.yaml :** l'image s'appelle désormais `mmt-frontend-officiel:local`.
+  Elle s'appelait `mmt-frontend:local`, **comme l'image de l'ancienne interface, qu'elle
+  écrasait à chaque build**.
+- **Polices :** auto-hébergées (`@fontsource/inter`, `@fontsource/montserrat`).
+  Google Fonts aurait été bloqué par la CSP.
+- **Développement :** `npx ng serve` utilise `proxy.conf.json`, qui transmet `/v1` à
+  `https://localhost`.
 
-Un envoi par fichier, avec progression : `POST /conversations/{id}/fichiers?nom=`.
-Limite 200 Mo (et non 10), fichier vide refusé. Le message transmet ensuite les
-identifiants des fichiers déposés.
+## 4. Lancer le projet
 
-### d) La réponse est asynchrone
+1. Démarrer la plateforme dans le backend : `./scripts/demarrer.sh`. Elle doit répondre
+   sur `https://localhost`.
+2. Puis, au choix :
+   - conteneur : `docker compose up -d --build`, puis ouvrir http://localhost:4200 ;
+   - développement : `npx ng serve`, puis ouvrir http://localhost:4200.
 
-Tant qu'une réponse est attendue, l'ancienne interface relit les messages toutes les
-2 secondes. Le losange de réflexion doit suivre cet état.
+Les liens envoyés par e-mail (confirmation, réinitialisation) mènent toujours à l'ancienne
+interface (`url_publique` du serveur) : c'est elle qui termine ces parcours.
 
-### e) Conflits attendus à la fusion avec `integration/api-backend`
+## 5. Vérifications faites
 
-- `shell.component.html` : fausses données (« Atelier Nova », « Camille Laurent ») encore
-  présentes ici, supprimées là-bas ; lien « Discussion et publications » à placer.
-- `conversation-page.ts` lit `auth.current()?.name` : le `AuthService` réécrit expose
-  `displayName`. **La page ne compilera plus après fusion sans correction.**
-- `app.config.ts`, `angular.json`, `app.routes.ts`, `styles.scss` : conflits simples.
+- `npx ng build` : OK, sans avertissement.
+- `npx ng test --watch=false` : **33/33**.
+  - Les 6 specs qui échouaient déjà sur `master` sont corrigées : routeur manquant, test
+    « Hello » du gabarit Angular, spec qui contenait le code du composant.
+  - Fournisseurs communs dans `src/test-providers.ts`.
+  - 10 nouveaux tests : jeton ajouté, pas de jeton à la connexion, rafraîchissement
+    après `401` puis requête rejouée, session fermée si le rafraîchissement échoue,
+    lecture des erreurs, classement de l'historique, préférence vocale enregistrée et
+    annulée en cas de refus, `localStorage` vidé.
+- Image Docker : construite ; `nginx -t` OK une fois les variables remplacées.
+  - Dans un conteneur jetable, une route profonde de l'application répond 200, `/sante`
+    répond `ok`, la CSP et le `Permissions-Policy` sont présents.
+  - `/v1/moi` répond 502, comme attendu sans plateforme démarrée.
+- **Non vérifié :** tous les échanges réels avec l'API (connexion, messages, fichiers,
+  voix), et le micro dans un navigateur.
 
-## 5. Journal
+## 6. Journal
+
+### 15 décembre 2026 : intégration avec le backend
+
+- Couche `core/api/` : appels, erreurs, session et intercepteurs.
+- Connexion, déconnexion, inscription et mot de passe oublié branchés.
+- Conversation réécrite sur l'API :
+  - historique, messages, agents ;
+  - questions à choix ;
+  - pièces jointes avec progression ;
+  - voix servie par la plateforme ;
+  - attente de réponse réelle.
+- Le menu ⋯ (renommer, supprimer) est retiré : ces routes n'existent pas sur le serveur.
+- Sidebar : vraie identité, et bouton « Se déconnecter ».
+- Dashboard branché sur l'offre de l'entreprise.
+- Nginx, compose, polices et proxy de développement corrigés (section 3).
+- Tests réparés et complétés (section 5).
 
 ### 15 décembre 2026 : création de la branche
 
 - Branche `feature/conversation-ui` créée, travail de la journée commité.
-- Vérifications : `npx ng build` OK, sans avertissement. Pas encore testé dans un
-  navigateur, ni avec un vrai micro.
 - La branche `integration/api-backend` (commit `a99e66d`) citée par le rapport
-  d'intégration n'est ni dans ce dépôt ni sur GitHub : elle doit être poussée depuis la
-  machine où elle a été faite.
+  d'intégration n'est ni dans ce dépôt ni sur GitHub.
 
-## 6. Prochaines étapes
+## 7. Prochaines étapes
 
-1. Récupérer `integration/api-backend` et fusionner cette branche dedans.
-2. Brancher la liste des conversations et les messages sur l'API ; supprimer le
-   `localStorage`.
-3. Relier l'indicateur de réflexion à l'attente réelle d'une réponse.
-4. Envoyer réellement les pièces jointes.
-5. Remplacer la voix du navigateur par la chaîne du serveur (sections 4a).
-6. Construire le Dashboard à partir de l'offre et du questionnaire.
+1. **Démarrer la plateforme et tester de bout en bout :**
+   - connexion ;
+   - envoi d'un message et réponse ;
+   - fichier joint ;
+   - dictée ;
+   - dialogue vocal ;
+   - déconnexion.
+2. **Brancher les écrans encore en maquette.** Ils affichent toujours des données fictives
+   (services `brand`, `members`…) :
+
+   | Écran | API |
+   |---|---|
+   | Identité de marque | `/entreprise/fiche/*`, logo, charte |
+   | Collaborateurs | `/entreprise/collaborateurs` ; 4 titres fixes, désactivation seulement |
+   | Consommation | `/entreprise/offre`, `/images/limites` |
+   | Restauration | `/sauvegardes` |
+   | Contact | `POST /contact` |
+
+3. **Code de confirmation par e-mail** (`403 code_requis`, en-tête `X-Code-Confirmation`) :
+   pas encore géré. Il le faudra pour les actions sensibles de ces écrans.
+4. **Questionnaire d'accueil :** tant qu'il n'est pas validé, les agents ne travaillent pas.
+   L'ancienne interface y mène d'office ; ici, il faudra au moins un lien vers elle.
+5. **Si `integration/api-backend` refait surface :** comparer avec ce travail, qui couvre
+   la même couche `core/api/`.

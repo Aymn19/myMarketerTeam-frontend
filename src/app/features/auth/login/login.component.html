@@ -3,8 +3,8 @@
   <h1>Connexion</h1>
   <p class="subtitle" style="margin-top:0">Accédez à votre espace myMarketerTeam.</p>
 
-  @if (failed()) {
-    <div class="auth-err">E-mail ou mot de passe incorrect.</div>
+  @if (error()) {
+    <div class="auth-err" role="alert">{{ error() }}</div>
   }
 
   <div class="field">
@@ -19,12 +19,11 @@
     <p class="hint err">{{ bad('password') ? 'Ce champ est obligatoire.' : '' }}</p>
   </div>
 
-  <button type="submit" class="btn btn-primary">Se connecter</button>
+  <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ busy() ? 'Connexion…' : 'Se connecter' }}</button>
 
   <div class="auth-links">
     <a class="btn-tertiary" style="display:inline-flex;align-items:center;text-decoration:none" routerLink="/mot-de-passe-oublie">Mot de passe oublié ?</a>
     <a class="btn-tertiary" style="display:inline-flex;align-items:center;text-decoration:none" routerLink="/inscription">Créer un compte</a>
   </div>
 
-  <span class="note">Mode démonstration : aucun serveur n’est contacté.</span>
 </form>

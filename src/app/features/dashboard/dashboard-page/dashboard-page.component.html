@@ -1,9 +1,48 @@
 <div>
   <h1>Dashboard</h1>
-  <p class="subtitle">Vue d’ensemble de l’activité de votre espace.</p>
+  <p class="subtitle">{{ auth.organisation() || 'Votre espace' }} · offre {{ plan.label() }}</p>
 </div>
 
-<section class="card">
-  <h2>Bientôt disponible</h2>
-  <p>Les indicateurs clés de votre équipe marketing s’afficheront ici.</p>
-</section>
+@if (error()) {
+  <div class="auth-err" role="alert">{{ error() }}</div>
+}
+
+@if (limits(); as l) {
+  <section class="quota">
+    <div class="quota-row">
+      <div class="quota-text">
+        <h3>Jetons d’IA ce mois-ci</h3>
+        @if (l.jetons_par_mois !== null) {
+          <p>{{ number(l.jetons_utilises) }} utilisés sur {{ number(l.jetons_par_mois) }} ({{ tokenShare() }} %).</p>
+        } @else {
+          <p>{{ number(l.jetons_utilises) }} utilisés. Votre offre n’a pas de limite mensuelle.</p>
+        }
+      </div>
+    </div>
+    @if (tokenShare() !== null) {
+      <div class="gauge" role="progressbar" aria-label="Jetons d’IA utilisés"
+           [attr.aria-valuenow]="tokenShare()" aria-valuemin="0" aria-valuemax="100">
+        <div [style.width.%]="tokenShare()"></div>
+      </div>
+    }
+  </section>
+
+  <div class="split" style="gap:24px;align-items:stretch">
+    <section class="card" style="flex:1">
+      <h2>Votre offre</h2>
+      <p><strong>Équipe d’agents :</strong> {{ agentCount() }}</p>
+      <p><strong>Publications :</strong>
+        {{ l.publications_par_semaine === null ? 'sans limite' : l.publications_par_semaine + ' par semaine' }}</p>
+      <p><strong>Réseaux sociaux :</strong>
+        {{ l.plateformes_sociales.length ? l.plateformes_sociales.join(', ') : 'aucun' }}</p>
+    </section>
+
+    <section class="card" style="flex:1">
+      <h2>Conversations</h2>
+      <p>{{ conv.conversations().length }} conversation{{ conv.conversations().length > 1 ? 's' : '' }} avec votre équipe IA.</p>
+      <div><a class="btn btn-primary" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none" routerLink="/conversation">Nouvelle conversation</a></div>
+    </section>
+  </div>
+} @else if (!error()) {
+  <p class="note">Chargement…</p>
+}

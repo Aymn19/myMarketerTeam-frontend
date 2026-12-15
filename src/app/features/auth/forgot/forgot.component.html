@@ -6,6 +6,9 @@
   @if (sent()) {
     <div class="auth-ok">Si un compte existe avec cette adresse, un lien de réinitialisation vient d’être envoyé.</div>
   }
+  @if (error()) {
+    <div class="auth-err" role="alert">{{ error() }}</div>
+  }
 
   <div class="field">
     <label for="f-email">E-mail</label>
@@ -13,6 +16,6 @@
     <p class="hint err">{{ bad ? 'Saisissez une adresse e-mail valide.' : '' }}</p>
   </div>
 
-  <button type="submit" class="btn btn-primary">Envoyer le lien</button>
+  <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ busy() ? 'Envoi…' : 'Envoyer le lien' }}</button>
   <a class="btn-tertiary" style="align-self:flex-start;display:inline-flex;align-items:center;text-decoration:none" routerLink="/connexion">Retour à la connexion</a>
 </form>

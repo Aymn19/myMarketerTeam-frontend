@@ -1,25 +1,76 @@
-@if (active(); as c) {
+@if (hasConversation()) {
   <header class="bar">
-    <h1 class="title">{{ c.title }}</h1>
+    <h1 class="title">{{ title() }}</h1>
   </header>
 
   <div class="messages" #list aria-live="polite">
     <div class="column">
-      @for (m of c.messages; track m.id) {
-        <article class="msg" [class.user]="m.from === 'user'">
-          @if (m.from === 'ia') { <div class="who">Équipe IA</div> }
-          @if (m.files?.length) {
-            <ul class="files sent">
-              @for (f of m.files; track $index) {
-                <li class="file"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="fileIcon" /></svg><span>{{ f }}</span></li>
-              }
-            </ul>
-          }
-          @if (m.text) { <p>{{ m.text }}</p> }
-          <time>{{ time(m.at) }}</time>
-        </article>
+      @if (loading()) {
+        <p class="sys">Chargement de la conversation…</p>
       }
-      @if (typing()) {
+      @for (m of messages(); track m.id) {
+        @if (m.auteur === 'systeme') {
+          @if (m.contenu.texte) { <p class="sys">{{ m.contenu.texte }}</p> }
+        } @else {
+          <article class="msg" [class.user]="m.auteur === 'utilisateur'">
+            @if (m.auteur === 'agent') {
+              <div class="who" [style.color]="agentColor(m.agent)">
+                {{ agentName(m.agent) }}@if (agentTitle(m.agent)) {<small> · {{ agentTitle(m.agent) }}</small>}
+              </div>
+            }
+
+            @if (attachments(m).length) {
+              <ul class="files" [class.sent]="m.auteur === 'utilisateur'">
+                @for (f of attachments(m); track f.id) {
+                  <li class="file">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="fileIcon" /></svg>
+                    @if (f.url) {
+                      <a [href]="f.url" target="_blank" rel="noopener" [title]="f.nom">{{ f.nom }}</a>
+                    } @else {
+                      <span>{{ f.nom }}</span>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+            @for (p of m.contenu.photos ?? []; track p.id) {
+              @if (p.url) { <img class="photo" [src]="p.url" alt="Photo jointe"> }
+            }
+
+            @if (m.contenu.texte) { <p>{{ m.contenu.texte }}</p> }
+            @if (m.contenu.refus; as r) { <p class="refus" role="alert">{{ r.message }}</p> }
+
+            @if (m.contenu.qcm; as q) {
+              <div class="qcm">
+                @if (q.question) { <p class="qcm-q">{{ q.question }}</p> }
+                <div class="chips start">
+                  @for (choix of q.choix; track choix) {
+                    <button type="button" class="chip" [disabled]="busy() || thinking()" (click)="answer(m, choix)">{{ choix }}</button>
+                  }
+                  @if (q.autre) {
+                    <button type="button" class="chip" [disabled]="busy() || thinking()" (click)="answerOther(m)">Autre…</button>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (m.contenu.sources?.length) {
+              <p class="sources">Sources : {{ m.contenu.sources!.join(', ') }}</p>
+            }
+
+            <footer class="meta">
+              <time>{{ time(m.cree_le) }}</time>
+              @if (m.auteur === 'agent' && m.contenu.texte) {
+                <button type="button" class="listen" [disabled]="requested().has(m.id)"
+                        (click)="playing() === m.id ? stopPlayback() : listen(m)">
+                  {{ playing() === m.id ? 'Arrêter la lecture' : requested().has(m.id) ? 'Préparation de la voix…' : 'Écouter' }}
+                </button>
+              }
+            </footer>
+          </article>
+        }
+      }
+      @if (thinking()) {
         <div class="msg thinking" role="status">
           <span class="spark live" aria-hidden="true"></span>
           <span class="thinking-text">L’équipe IA réfléchit…</span>
@@ -29,45 +80,63 @@
   </div>
 }
 
-<div class="dock" [class.center]="!active()">
-  @if (!active()) {
+<div class="dock" [class.center]="!hasConversation()">
+  @if (!hasConversation()) {
     <div class="hello">
       <span class="spark" aria-hidden="true"></span>
-      <h1>Bonjour {{ firstName() }}, que préparons-nous aujourd’hui ?</h1>
+      <h1>Bonjour{{ firstName() ? ' ' + firstName() : '' }}, que préparons-nous aujourd’hui ?</h1>
     </div>
+  }
+
+  @if (error()) {
+    <p class="refus" role="alert">{{ error() }}</p>
   }
 
   @if (voiceMode()) {
     <div class="voice-bar" role="status">
-      <span class="wave" [class.on]="listening() || speaking()" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="wave" [class.on]="!!recording() || !!playing()" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       <span class="grow">{{ voiceStatus() }}</span>
-      @if (speaking()) {
-        <button type="button" class="voice-link" (click)="interrupt()">Interrompre</button>
+      @if (playing()) {
+        <button type="button" class="voice-link" (click)="speakNow()">Interrompre</button>
+      } @else if (paused()) {
+        <button type="button" class="voice-link" (click)="speakNow()">Parler</button>
       }
       <button type="button" class="voice-link" (click)="toggleVoiceMode()">Terminer</button>
     </div>
   }
 
-  <div class="composer" [class.listening]="listening()">
-    @if (files().length) {
+  @if (replyTo()) {
+    <div class="reply-to">
+      <span class="grow">Votre réponse sera envoyée à la question posée.</span>
+      <button type="button" class="voice-link" (click)="replyTo.set(null)">Annuler</button>
+    </div>
+  }
+
+  <div class="composer" [class.listening]="!!recording()">
+    @if (uploads().length) {
       <ul class="files">
-        @for (f of files(); track f) {
-          <li class="file">
+        @for (u of uploads(); track u.cle) {
+          <li class="file" [class.bad]="u.etat === 'refuse'" [title]="u.message ?? u.nom">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="fileIcon" /></svg>
-            <span>{{ f.name }}</span>
-            <button type="button" class="file-x" [attr.aria-label]="'Retirer ' + f.name" (click)="removeFile(f)">
+            <span>{{ u.nom }}</span>
+            @if (u.etat === 'envoi') { <small class="pct">{{ u.pourcentage }} %</small> }
+            @if (u.etat === 'refuse') { <small class="pct">refusé</small> }
+            <button type="button" class="file-x" [attr.aria-label]="'Retirer ' + u.nom" (click)="removeUpload(u)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           </li>
         }
       </ul>
+      @for (u of uploads(); track u.cle) {
+        @if (u.message) { <p class="upload-msg" [class.bad]="u.etat === 'refuse'">{{ u.nom }} : {{ u.message }}</p> }
+      }
     }
 
     <textarea
       #box
       rows="1"
       aria-label="Votre message"
-      [placeholder]="voiceMode() ? 'Parlez, ou écrivez votre message…' : listening() ? 'Je vous écoute…' : active() ? 'Répondre à l’équipe IA…' : 'Comment l’équipe IA peut-elle vous aider ?'"
+      [placeholder]="recording() ? 'Je vous écoute…' : transcribing() ? 'Transcription en cours…' : uploads().length ? 'Ajoutez un message pour accompagner les fichiers…' : hasConversation() ? 'Répondre à l’équipe IA…' : 'Comment l’équipe IA peut-elle vous aider ?'"
       [value]="draft()"
       (input)="onInput(box)"
       (keydown.enter)="onEnter($event)"></textarea>
@@ -82,10 +151,11 @@
 
       <span class="grow"></span>
 
-      <button type="button" class="tool mic" [class.on]="listening() && !voiceMode()" [attr.aria-pressed]="listening() && !voiceMode()"
-              [disabled]="voiceMode()"
-              [attr.aria-label]="listening() ? 'Arrêter la dictée' : 'Dicter un message'"
-              [title]="listening() ? 'Arrêter la dictée' : 'Dicter un message'"
+      @if (recording() === 'dictee') { <span class="rec-time">{{ clock(seconds()) }}</span> }
+      <button type="button" class="tool mic" [class.on]="recording() === 'dictee'" [attr.aria-pressed]="recording() === 'dictee'"
+              [disabled]="voiceMode() || transcribing()"
+              [attr.aria-label]="recording() === 'dictee' ? 'Terminer le message vocal' : 'Dicter un message'"
+              [title]="recording() === 'dictee' ? 'Terminer le message vocal' : 'Dicter un message'"
               (click)="toggleDictation()">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" />
@@ -103,7 +173,7 @@
     </div>
   </div>
 
-  @if (!active()) {
+  @if (!hasConversation()) {
     <div class="chips">
       @for (s of suggestions; track s) {
         <button type="button" class="chip" (click)="useSuggestion(s)">{{ s }}</button>

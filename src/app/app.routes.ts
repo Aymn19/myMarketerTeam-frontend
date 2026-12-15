@@ -1,12 +1,25 @@
-import { Routes } from '@angular/router';
-import { authGuard } from './core/guards/auth.guard';
+import { Routes, UrlMatcher, UrlSegment } from '@angular/router';
+import { authGuard, guestGuard } from './core/guards/auth.guard';
 import { AuthLayoutComponent } from './features/auth/auth-layout/auth-layout.component';
 import { ShellComponent } from './layout/shell/shell.component';
+
+/**
+ * « conversation » et « conversation/:id » dans une seule route : la page n'est pas recréée
+ * quand une nouvelle conversation reçoit son identifiant (envoi de fichier, enregistrement
+ * vocal en cours…).
+ */
+export const conversationMatcher: UrlMatcher = (segments: UrlSegment[]) => {
+  if (segments[0]?.path !== 'conversation' || segments.length > 2) return null;
+  const posParams: Record<string, UrlSegment> = {};
+  if (segments[1]) posParams['id'] = segments[1];
+  return { consumed: segments, posParams };
+};
 
 export const routes: Routes = [
   {
     path: 'connexion',
     component: AuthLayoutComponent,
+    canActivate: [guestGuard],
     children: [
       { path: '', title: 'Connexion',
         loadComponent: () => import('./features/auth/login/login.component').then(m => m.LoginComponent) },
@@ -15,6 +28,7 @@ export const routes: Routes = [
   {
     path: 'inscription',
     component: AuthLayoutComponent,
+    canActivate: [guestGuard],
     children: [
       { path: '', title: 'Créer un compte',
         loadComponent: () => import('./features/auth/register/register.component').then(m => m.RegisterComponent) },
@@ -23,6 +37,7 @@ export const routes: Routes = [
   {
     path: 'mot-de-passe-oublie',
     component: AuthLayoutComponent,
+    canActivate: [guestGuard],
     children: [
       { path: '', title: 'Mot de passe oublié',
         loadComponent: () => import('./features/auth/forgot/forgot.component').then(m => m.ForgotComponent) },
@@ -34,9 +49,7 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'conversation' },
-      { path: 'conversation', title: 'Conversation',
-        loadComponent: () => import('./features/conversation/conversation-page/conversation-page').then(m => m.ConversationPage) },
-      { path: 'conversation/:id', title: 'Conversation',
+      { matcher: conversationMatcher, title: 'Conversation',
         loadComponent: () => import('./features/conversation/conversation-page/conversation-page').then(m => m.ConversationPage) },
       { path: 'identite', title: 'Identité de marque',
         loadComponent: () => import('./features/identite/identite-page/identite-page.component').then(m => m.IdentitePageComponent) },

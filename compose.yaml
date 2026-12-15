@@ -1,10 +1,21 @@
 name: mymarketerteam-frontend
 
+# Frontend officiel, servi à côté de la plateforme (myMarketerTeam-backend), sans la modifier.
+# Prérequis : la plateforme tourne (./scripts/demarrer.sh dans le backend) et répond sur
+# https://localhost. Ce conteneur lui transmet /v1/ : le navigateur ne parle qu'à une origine.
 services:
   frontend:
     build: .
-    image: mmt-frontend:local
+    # Nom distinct de l'image de l'ancienne interface (mmt-frontend:local), qu'il écrasait.
+    image: mmt-frontend-officiel:local
     container_name: mymarketerteam-frontend
     restart: unless-stopped
     ports:
       - "127.0.0.1:4200:80"
+    environment:
+      # Adresse de la plateforme vue depuis le conteneur, et nom d'hôte attendu par elle.
+      MMT_API: ${MMT_API:-https://host.docker.internal}
+      MMT_API_HOTE: ${MMT_API_HOTE:-localhost}
+    extra_hosts:
+      # Linux : host.docker.internal n'existe pas sans cette ligne (Docker Desktop l'a déjà).
+      - "host.docker.internal:host-gateway"

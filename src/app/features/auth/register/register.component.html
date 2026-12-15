@@ -1,35 +1,56 @@
+@if (sent()) {
+  <div class="auth-card">
+    <span class="auth-brand">myMarketerTeam</span>
+    <h1>Vérifiez vos e-mails</h1>
+    <div class="auth-ok">{{ sent() }}</div>
+    <p class="subtitle" style="margin-top:0">Ouvrez le lien reçu pour confirmer votre adresse, puis connectez-vous.</p>
+    <a class="btn-tertiary" style="align-self:flex-start;display:inline-flex;align-items:center;text-decoration:none" routerLink="/connexion">Aller à la connexion</a>
+  </div>
+} @else {
 <form class="auth-card" [formGroup]="form" (ngSubmit)="submit()">
   <span class="auth-brand">myMarketerTeam</span>
   <h1>Créer un compte</h1>
   <p class="subtitle" style="margin-top:0">Choisissez votre offre et créez votre organisation.</p>
 
-  @if (duplicate()) {
-    <div class="auth-err">Un compte existe déjà avec cet e-mail.</div>
+  @if (error()) {
+    <div class="auth-err" role="alert">{{ error() }}</div>
   }
 
   <div class="field">
-    <label for="r-name">Nom complet *</label>
-    <input id="r-name" formControlName="name" [class.invalid]="bad('name')">
-    <p class="hint err">{{ bad('name') ? 'Le nom est obligatoire.' : '' }}</p>
+    <label for="r-prenom">Prénom *</label>
+    <input id="r-prenom" formControlName="prenom" autocomplete="given-name" [class.invalid]="bad('prenom')">
+    <p class="hint err">{{ bad('prenom') ? 'Le prénom est obligatoire.' : '' }}</p>
+  </div>
+
+  <div class="field">
+    <label for="r-nom">Nom *</label>
+    <input id="r-nom" formControlName="nom" autocomplete="family-name" [class.invalid]="bad('nom')">
+    <p class="hint err">{{ bad('nom') ? 'Le nom est obligatoire.' : '' }}</p>
   </div>
 
   <div class="field">
     <label for="r-email">E-mail *</label>
-    <input id="r-email" type="email" formControlName="email" [class.invalid]="bad('email')">
+    <input id="r-email" type="email" formControlName="email" autocomplete="email" [class.invalid]="bad('email')">
     <p class="hint err">{{ bad('email') ? 'Saisissez une adresse e-mail valide.' : '' }}</p>
   </div>
 
   <div class="field">
+    <label for="r-tel">Téléphone *</label>
+    <input id="r-tel" type="tel" formControlName="telephone" autocomplete="tel" placeholder="+216 20 123 456" [class.invalid]="bad('telephone')">
+    <p class="hint err">{{ bad('telephone') ? 'Saisissez un numéro valide (chiffres, espaces, + au début).' : '' }}</p>
+  </div>
+
+  <div class="field">
     <label for="r-org">Nom de l’organisation *</label>
-    <input id="r-org" formControlName="org" [class.invalid]="bad('org')">
+    <input id="r-org" formControlName="org" autocomplete="organization" [class.invalid]="bad('org')">
     <p class="hint err">{{ bad('org') ? 'Ce champ est obligatoire.' : '' }}</p>
   </div>
 
   <div class="field">
     <label for="r-country">Pays *</label>
     <select id="r-country" class="select" formControlName="country">
-      @for (c of countries; track c) {
-        <option [value]="c">{{ c }}</option>
+      @for (c of countries; track c.code) {
+        <option [value]="c.code">{{ c.nom }}</option>
       }
     </select>
   </div>
@@ -37,7 +58,7 @@
   <div class="field">
     <label for="r-pass">Mot de passe *</label>
     <input id="r-pass" type="password" formControlName="password" autocomplete="new-password" [class.invalid]="bad('password')">
-    <p class="hint" [class.err]="bad('password')">Au moins 10 caractères.</p>
+    <p class="hint" [class.err]="bad('password')">Au moins 12 caractères.</p>
   </div>
 
   <div class="field">
@@ -47,14 +68,20 @@
   </div>
 
   <div class="offers">
-    <button type="button" class="offer" [class.on]="plan() === 'standard'" (click)="plan.set('standard')">
-      <b>Standard</b><small>Environnement mutualisé, données isolées par entreprise.</small>
-    </button>
-    <button type="button" class="offer" [class.on]="plan() === 'premium'" (click)="plan.set('premium')">
-      <b>Premium</b><small>Environnement dédié, restauration à votre demande, priorité.</small>
-    </button>
+    @for (o of offers; track o.code) {
+      <button type="button" class="offer" [class.on]="plan() === o.code" [attr.aria-pressed]="plan() === o.code" (click)="plan.set(o.code)">
+        <b>{{ o.nom }}</b><small>{{ o.detail }}</small>
+      </button>
+    }
   </div>
 
-  <button type="submit" class="btn btn-primary">Créer mon compte</button>
+  <label class="note" style="display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:18px">
+    <input type="checkbox" formControlName="accord">
+    <span>J’accepte l’accord d’utilisation@if (accordVersion()) { (version {{ accordVersion() }})}, y compris l’apprentissage sur les données anonymisées. *</span>
+  </label>
+  @if (bad('accord')) { <p class="hint err">Acceptez l’accord d’utilisation pour créer le compte.</p> }
+
+  <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ busy() ? 'Création…' : 'Créer mon compte' }}</button>
   <a class="btn-tertiary" style="align-self:flex-start;display:inline-flex;align-items:center;text-decoration:none" routerLink="/connexion">J’ai déjà un compte</a>
 </form>
+}

@@ -1,7 +1,9 @@
 <aside class="sidebar">
   <div class="side-top">
     <div class="block"><strong>myMarketerTeam</strong><small>Une équipe marketing<br>à votre service</small></div>
-    <div class="block"><strong>ATELIER NOVA</strong><small>Administrateur entreprise</small></div>
+    @if (auth.organisation()) {
+      <div class="block"><strong>{{ auth.organisation() | uppercase }}</strong><small>{{ auth.roleLabel() }}</small></div>
+    }
     <nav class="nav">
       <a routerLink="dashboard" routerLinkActive="active">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -26,38 +28,17 @@
           <h3 class="recents-label">{{ g.label }}</h3>
           <ul>
             @for (c of g.items; track c.id) {
-              <li class="chat-item" [class.menu-open]="menuId() === c.id">
-                @if (editingId() === c.id) {
-                  <input #ren class="chat-rename" [value]="c.title" aria-label="Nouveau titre"
-                         (keydown.enter)="saveRename(c.id, ren.value)"
-                         (keydown.escape)="editingId.set(null)"
-                         (blur)="saveRename(c.id, ren.value)">
-                } @else {
-                  <a class="chat-link" [routerLink]="['/conversation', c.id]" routerLinkActive="active"
-                     [title]="c.title">
-                    <span class="chat-title">{{ c.title }}</span>
-                    @if (conv.pendingId() === c.id) { <span class="chat-busy" aria-label="Réponse en cours"></span> }
-                  </a>
-                  <button type="button" class="chat-more" aria-label="Options de la conversation"
-                          aria-haspopup="menu" [attr.aria-expanded]="menuId() === c.id"
-                          (click)="toggleMenu(c.id, $event)">
-                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
-                    </svg>
-                  </button>
-                  @if (menuId() === c.id) {
-                    <div class="chat-menu" role="menu" (click)="$event.stopPropagation()">
-                      <button type="button" role="menuitem" (click)="startRename(c.id)">Renommer</button>
-                      <button type="button" role="menuitem" class="danger" (click)="askDelete(c.id, c.title)">Supprimer</button>
-                    </div>
-                  }
-                }
+              <li class="chat-item">
+                <a class="chat-link" [routerLink]="['/conversation', c.id]" routerLinkActive="active" [title]="c.titre">
+                  <span class="chat-title">{{ c.titre || 'Nouvelle conversation' }}</span>
+                  @if (conv.pending().has(c.id)) { <span class="chat-busy" aria-label="Réponse en cours"></span> }
+                </a>
               </li>
             }
           </ul>
         </div>
       } @empty {
-        <p class="recents-empty">Vos conversations apparaîtront ici.</p>
+        <p class="recents-empty">{{ conv.loaded() ? 'Vos conversations apparaîtront ici.' : 'Chargement…' }}</p>
       }
     </section>
   </div>
@@ -95,16 +76,17 @@
   </nav>
 
   <div class="account">
-    <span class="plan">{{ plan.isPremium() ? 'OFFRE PREMIUM' : 'OFFRE STANDARD' }}</span>
-    <span class="name">Camille Laurent</span>
-    <span class="role">Administratrice</span>
+    <span class="plan">OFFRE {{ plan.label() | uppercase }}</span>
+    <span class="name">{{ auth.displayName() }}</span>
+    <span class="role">{{ auth.profil()?.email }}</span>
+    <button type="button" class="logout" (click)="logout()">Se déconnecter</button>
   </div>
 </aside>
 
 <div class="main">
   <header class="topbar">
     <span>Administration</span>
-    <span>Atelier Nova &nbsp;·&nbsp; {{ plan.label() }}</span>
+    <span>{{ auth.organisation() }}@if (auth.organisation()) { &nbsp;·&nbsp; }Offre {{ plan.label() }}</span>
   </header>
   <main class="content"><router-outlet /></main>
 </div>

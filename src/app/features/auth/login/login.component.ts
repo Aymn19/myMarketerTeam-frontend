@@ -1,6 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { lireErreur } from '../../../core/api/api';
+import { interfaceComplete } from '../../../core/api/interface-complete';
 import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
@@ -14,7 +16,8 @@ export class LoginComponent {
   private router = inject(Router);
 
   submitted = signal(false);
-  failed = signal(false);
+  busy = signal(false);
+  error = signal('');
 
   form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -25,12 +28,24 @@ export class LoginComponent {
     return this.submitted() && this.form.controls[c].invalid;
   }
 
-  submit() {
+  async submit() {
     this.submitted.set(true);
-    this.failed.set(false);
-    if (this.form.invalid) return;
+    this.error.set('');
+    if (this.form.invalid || this.busy()) return;
     const { email, password } = this.form.getRawValue();
-    if (this.auth.login(email, password)) this.router.navigateByUrl('/identite');
-    else this.failed.set(true);
+    this.busy.set(true);
+    try {
+      const profil = await this.auth.login(email, password);
+      if (profil && !profil.organisation_id) {
+        // Étape 2 de l'inscription (création de l'entreprise) : pas encore reprise ici.
+        location.href = interfaceComplete('/entreprise');
+        return;
+      }
+      await this.router.navigateByUrl('/conversation');
+    } catch (e) {
+      this.error.set(lireErreur(e).message);
+    } finally {
+      this.busy.set(false);
+    }
   }
 }

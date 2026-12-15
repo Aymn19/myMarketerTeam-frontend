@@ -1,8 +1,2 @@
-import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
-import { AuthService } from '../services/auth.service';
-
-export const authGuard: CanActivateFn = () => {
-  const auth = inject(AuthService);
-  return auth.isLoggedIn() ? true : inject(Router).createUrlTree(['/connexion']);
-};
+// Gardes de navigation : la logique vit dans la session (core/api/session.ts).
+export { connexionRequise as authGuard, deconnexionRequise as guestGuard } from '../api/session';
