@@ -27,12 +27,13 @@ la conversation comme les autres, par l'agent `etude`.
 
 ### E1 : l'attente pendant l'étude
 
-Pendant l'étude, la tâche publie des étapes de progression, par exemple « Tom cadre
-l'étude », « Sam fait la veille demandée par Tom », « Les sous-agents de Tom travaillent en
-parallèle », « Tom fait la synthèse ».
+Pendant l'étude, la plateforme publie l'étape en cours, par exemple « Tom : cadrage de
+l'étude », « Tom : Sam fait la veille sur le web pour l'étude », « Tom : 3 travaux sur 6
+terminés ; en cours : … », « Tom : synthèse… ».
 
-À faire : ne pas arrêter l'attente avant la réponse (voir C2), et afficher le libellé de
-l'étape en cours. Le libellé est lu sur la route SSE `/taches/{id}/suivi`.
+À faire : ne pas arrêter l'attente avant la réponse (voir C2), et afficher l'étape en cours.
+Elle est fournie dans la liste des messages, dans `traitement.progression.message` (voir le
+rapport « afficher l'étape en cours » du même jour).
 
 ### E2 : la réponse de Tom
 
