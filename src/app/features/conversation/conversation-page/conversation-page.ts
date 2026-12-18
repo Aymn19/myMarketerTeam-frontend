@@ -16,6 +16,7 @@ import { TexteRiche } from './texte-riche';
 import { ValidationUrgente } from './validation-urgente';
 import { Visionneuse } from './visionneuse';
 import { BoutonLecture } from './bouton-lecture';
+import { LectureAuto } from './lecture-auto';
 import { VoiceRecorder } from './voice-recorder';
 
 const TAILLE_MAX = 200 * 1024 * 1024;  // limite du serveur (la plus grande famille : vidéo)
@@ -56,7 +57,7 @@ interface Envoi {
 
 @Component({
   selector: 'app-conversation-page',
-  imports: [BoutonLecture, CarteCharte, DetailEtude, TexteRiche, ValidationUrgente, Visionneuse],
+  imports: [BoutonLecture, CarteCharte, LectureAuto, DetailEtude, TexteRiche, ValidationUrgente, Visionneuse],
   templateUrl: './conversation-page.html',
   styleUrl: './conversation-page.scss',
 })
@@ -159,10 +160,25 @@ export class ConversationPage {
   });
 
   /** En dialogue vocal : une réponse récente dont la voix n'est pas encore prête. */
-  awaitingVoice = computed(() => this.voiceMode() && this.messages().some(m =>
-    m.auteur === 'agent' && !m.contenu.lecture && !this.played.has(m.id)
-    && new Date(m.cree_le).getTime() >= this.voiceSince - 5000
-    && Date.now() - new Date(m.cree_le).getTime() < ATTENTE_VOIX_MS));
+  awaitingVoice = computed(() => (this.voiceMode() || this.conv.preferences().lecture_auto)
+    && this.messages().some(m =>
+      m.auteur === 'agent' && !!m.contenu.texte && !m.contenu.lecture && !this.played.has(m.id)
+      && this.autoRead(m) && Date.now() - new Date(m.cree_le).getTime() < ATTENTE_VOIX_MS));
+
+  /** Voix en préparation : demandée à la main, ou attendue pour la lecture automatique. */
+  preparing(m: MessageDiscussion) {
+    return this.requested().has(m.id) || (m.auteur === 'agent' && !m.contenu.lecture
+      && !this.played.has(m.id) && this.autoRead(m)
+      && Date.now() - new Date(m.cree_le).getTime() < ATTENTE_VOIX_MS);
+  }
+
+  /** Réponse à lire d'elle-même : arrivée depuis le début du dialogue vocal, ou depuis
+   *  l'activation de la lecture automatique. */
+  private autoRead(m: MessageDiscussion) {
+    const t = new Date(m.cree_le).getTime();
+    return (this.voiceMode() && t >= this.voiceSince - 5000)
+      || (this.conv.preferences().lecture_auto && t >= this.conv.lectureAutoDepuis() - 5000);
+  }
 
   private waiting = computed(() => this.thinking() || this.requested().size > 0 || this.awaitingVoice());
 
@@ -854,7 +870,7 @@ export class ConversationPage {
       const url = m.contenu.lecture?.url;
       if (m.auteur !== 'agent' || !url || this.played.has(m.id)) continue;
       const asked = this.requested().has(m.id);
-      const recent = this.voiceMode() && new Date(m.cree_le).getTime() >= this.voiceSince - 5000;
+      const recent = this.autoRead(m);
       if (asked || recent) {
         this.played.add(m.id);
         this.queue.push({ id: m.id, url });

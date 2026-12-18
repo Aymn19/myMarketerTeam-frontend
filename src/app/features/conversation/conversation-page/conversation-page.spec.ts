@@ -133,4 +133,38 @@ describe('ConversationPage', () => {
     expect(pied().querySelector('[aria-label="Arrêter"]')).toBeTruthy();
     vi.restoreAllMocks();
   });
+
+  it('active la lecture automatique : préférence enregistrée, réponses suivantes lues seules', async () => {
+    const lecture = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    const serveur = TestBed.inject(HttpTestingController);
+    fixture.componentRef.setInput('id', 'c1');
+    await fixture.whenStable();
+    const repondre = (messages: MessageDiscussion[]) => serveur.match(() => true).forEach(r =>
+      r.request.url.endsWith('/messages') ? r.flush(messages) : r.flush(null, { status: 404, statusText: 'Absent' }));
+    const ancienne = message({ id: 'm0', cree_le: new Date(Date.now() - 3_600_000).toISOString(),
+      contenu: { texte: 'Ancienne', lecture: { url: '/voix/m0.wav' } } as MessageDiscussion['contenu'] });
+    repondre([ancienne]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const inter = fixture.nativeElement.querySelector('app-lecture-auto button[role="switch"]') as HTMLButtonElement;
+    expect(inter.getAttribute('aria-checked')).toBe('false');
+    inter.click();
+    const put = serveur.expectOne('/v1/moi/preferences');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body.lecture_auto).toBe(true);
+    put.flush({ ...put.request.body });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(inter.getAttribute('aria-checked')).toBe('true');
+
+    // Nouvelle réponse avec sa voix : lue sans clic ; l'ancienne ne l'est pas.
+    const rafraichi = (component as unknown as { refresh(): Promise<void> }).refresh();
+    repondre([ancienne, message({ id: 'm2', contenu: { texte: 'Nouvelle', lecture: { url: '/voix/m2.wav' } } as MessageDiscussion['contenu'] })]);
+    await rafraichi;
+    expect(component.playing()).toBe('m2');
+    expect(lecture).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
 });

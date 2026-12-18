@@ -110,6 +110,25 @@ export class ConversationService {
     this.voiceMode.set(on);
   }
 
+  /** Moment depuis lequel la lecture automatique est active : seules les réponses
+   *  arrivées après sont lues (pas l'historique de la conversation). */
+  readonly lectureAutoDepuis = signal(Date.now());
+
+  /** Lecture automatique de chaque réponse des agents (préférence enregistrée sur le
+   *  compte : la plateforme prépare alors la voix de chaque réponse). */
+  async setLectureAuto(on: boolean) {
+    const avant = this.preferences();
+    if (avant.lecture_auto === on) return;
+    this.preferences.set({ ...avant, lecture_auto: on });
+    if (on) this.lectureAutoDepuis.set(Date.now());
+    try {
+      this.preferences.set(await this.api.put<Preferences>('/moi/preferences', { ...avant, lecture_auto: on }));
+    } catch (e) {
+      this.preferences.set(avant);
+      throw e;
+    }
+  }
+
   setPending(id: string, waiting: boolean) {
     if (this.pending().has(id) === waiting) return;
     this.pending.update(s => {

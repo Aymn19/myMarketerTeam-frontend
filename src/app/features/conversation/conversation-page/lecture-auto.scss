@@ -1,0 +1,24 @@
+.switch {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px;
+  border: 0; border-radius: 8px; background: none; cursor: pointer;
+  font: 500 13px/20px var(--f-texte); color: var(--c-ink-muted);
+  svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  .plein { fill: currentColor; stroke: none; }
+  &:hover:not(:disabled) { background: var(--c-surface-tint); }
+  &:focus-visible { outline: 2px solid var(--c-lien); outline-offset: 1px; }
+  &:disabled { cursor: default; opacity: .7; }
+  &[aria-checked="true"] { color: var(--c-lien); }
+}
+
+.piste {
+  position: relative; width: 30px; height: 18px; border-radius: 9px; background: var(--c-line-strong);
+  transition: background .15s;
+  .bouton {
+    position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+    background: #fff; transition: transform .15s;
+  }
+  [aria-checked="true"] & { background: var(--c-lien); .bouton { transform: translateX(12px); } }
+}
+
+@media (max-width: 600px) { .libelle { display: none; } }
+@media (prefers-reduced-motion: reduce) { .piste, .piste .bouton { transition: none; } }

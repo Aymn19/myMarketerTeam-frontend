@@ -1,6 +1,7 @@
 @if (hasConversation()) {
   <header class="bar">
     <h1 class="title" dir="auto">{{ title() }}</h1>
+    <app-lecture-auto />
     @if (pieceCount() > 1) {
       @if (selecting()) {
         <span class="label">{{ chosen().size }} fichier{{ chosen().size > 1 ? 's' : '' }} choisi{{ chosen().size > 1 ? 's' : '' }}</span>
@@ -206,7 +207,7 @@
               <time>{{ time(m.cree_le) }}</time>
               @if (m.auteur === 'agent' && m.contenu.texte) {
                 <app-bouton-lecture
-                  [etat]="playing() === m.id ? (playbackPaused() ? 'pause' : 'lecture') : requested().has(m.id) ? 'preparation' : 'pret'"
+                  [etat]="playing() === m.id ? (playbackPaused() ? 'pause' : 'lecture') : preparing(m) ? 'preparation' : 'pret'"
                   (ecouter)="listen(m)" (basculer)="togglePause()" (arreter)="stopPlayback()" />
               }
             </footer>
