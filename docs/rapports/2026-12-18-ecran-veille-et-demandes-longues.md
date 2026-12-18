@@ -4,7 +4,7 @@
 
 ## 1. Écran Veille (`/veille`)
 
-Nouveau lien **Veille** dans la barre latérale, juste au-dessus de Paramètres (`layout/shell`). La page est dans `features/veille/veille-page/` et utilise seulement les jetons et classes de `styles.scss` (`card`, `tabs`, `lvl`, `modal`, `info`, `warn`, `role-badge`, `btn-*`).
+Nouvelle entrée **Veille** dans le menu Paramètres, en tête de liste (`layout/shell`, tableau `settings`), à la demande du responsable du projet. La page est dans `features/veille/veille-page/` et utilise seulement les jetons et classes de `styles.scss` (`card`, `tabs`, `lvl`, `modal`, `info`, `warn`, `role-badge`, `btn-*`).
 
 Deux onglets :
 

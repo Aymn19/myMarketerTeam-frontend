@@ -44,12 +44,6 @@
   </div>
 
   <nav class="nav nav-bottom" aria-label="Paramètres">
-    <a routerLink="veille" routerLinkActive="active">
-      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path [attr.d]="veilleIcon" />
-      </svg>Veille
-    </a>
     <button type="button"
             [class.active]="inSettings() && !settingsOpen()"
             [attr.aria-expanded]="settingsOpen()"
