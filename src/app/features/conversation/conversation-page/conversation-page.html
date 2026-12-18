@@ -102,7 +102,13 @@
               </ul>
             }
 
-            @if (text(m); as t) { <p class="text" dir="auto">{{ t }}</p> }
+            @if (text(m); as t) {
+              @if (m.auteur === 'agent') {
+                <app-texte-riche class="rich" [texte]="t" [sources]="m.contenu.sources_web ?? []" />
+              } @else {
+                <p class="text" dir="auto">{{ t }}</p>
+              }
+            }
             @if (short() && m.contenu.texte_court) {
               <button type="button" class="btn-link" [attr.aria-expanded]="expanded().has(m.id)" (click)="toggleFull(m.id)">
                 {{ expanded().has(m.id) ? 'Voir la version courte' : 'Voir la réponse complète' }}
@@ -369,3 +375,5 @@
 </div>
 
 @if (viewer(); as v) { <app-visionneuse [piece]="v" (fermer)="viewer.set(null)" /> }
+
+<app-validation-urgente />

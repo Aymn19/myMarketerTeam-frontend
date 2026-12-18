@@ -1,0 +1,28 @@
+@use 'charte';
+@use 'carte';
+
+.veil {
+  position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px;
+  background: rgba(11, 15, 59, .56);
+}
+.window {
+  width: min(560px, 100%); max-height: calc(100vh - 48px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.card-head { margin-bottom: 0; }
+.muted-text { color: var(--c-ink-muted); }
+.preview { display: block; max-width: 100%; max-height: 300px; margin: 0 auto; border-radius: 10px; border: 1px solid var(--c-line); }
+.post { white-space: pre-line; padding: 12px 16px; border-radius: 10px; background: var(--c-surface); font: 400 16px/24px var(--f-texte); }
+.facts {
+  display: flex; flex-direction: column; gap: 8px; margin: 0;
+  div { display: flex; justify-content: space-between; gap: 12px; }
+  dt { font: 500 13px/18px var(--f-texte); color: var(--c-ink-muted); }
+  dd { margin: 0; font: 400 14px/20px var(--f-texte); text-align: right; }
+}
+.reasons { padding-left: 20px; font: 400 14px/20px var(--f-texte); }
+textarea {
+  padding: 8px 12px; border: 1px solid var(--c-line-strong); border-radius: 10px; resize: vertical;
+  font: 400 16px/24px var(--f-texte); color: var(--c-ink);
+}
+.clock { font-variant-numeric: tabular-nums; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }

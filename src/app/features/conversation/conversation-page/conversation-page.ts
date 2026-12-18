@@ -12,6 +12,8 @@ import { ConversationService, NouveauMessage } from '../../../core/services/conv
 import { ToastService } from '../../../core/services/toast.service';
 import { CarteCharte } from './carte-charte';
 import { DetailEtude } from './detail-etude';
+import { TexteRiche } from './texte-riche';
+import { ValidationUrgente } from './validation-urgente';
 import { Visionneuse } from './visionneuse';
 import { VoiceRecorder } from './voice-recorder';
 
@@ -53,7 +55,7 @@ interface Envoi {
 
 @Component({
   selector: 'app-conversation-page',
-  imports: [CarteCharte, DetailEtude, Visionneuse],
+  imports: [CarteCharte, DetailEtude, TexteRiche, ValidationUrgente, Visionneuse],
   templateUrl: './conversation-page.html',
   styleUrl: './conversation-page.scss',
 })

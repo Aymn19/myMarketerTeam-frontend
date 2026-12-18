@@ -33,7 +33,7 @@
 // Boutons : principal violet (un par vue), secondaire au contour, discret en lien bleu.
 %btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 40px; padding: 8px 20px; border-radius: 999px;
+  min-height: 40px; min-width: 0; width: auto; padding: 8px 20px; border-radius: 999px;
   font: 600 15px/20px var(--f-titre); cursor: pointer;
   &:disabled { opacity: .45; cursor: not-allowed; }
 }
@@ -58,21 +58,10 @@
   &.bad { background: var(--c-erreur-bg); color: var(--c-erreur); }
 }
 
-// Carte : blanche, bord léger, rayon 16, 24 de marge intérieure, une seule ombre.
-.card {
-  padding: 24px; border: 1px solid var(--c-line); border-radius: 16px;
-  background: var(--c-surface-raised); box-shadow: var(--c-ombre);
-}
-.card-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px;
-  h3 { font: 600 16px/24px var(--f-titre); }
-}
-
 // Messages d'état.
-.alert-error, .alert-warn, .alert-info {
+.alert-error, .alert-warn {
   padding: 8px 12px; border-radius: 10px; font: 400 14px/20px var(--f-texte);
 }
 .alert-error { background: var(--c-erreur-bg); color: var(--c-erreur); }
 .alert-warn { background: var(--c-alerte-bg); color: var(--c-alerte); }
-.alert-info { background: var(--c-surface-tint); color: var(--c-ink); }
 .bad { color: var(--c-erreur); }
