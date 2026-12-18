@@ -1,18 +1,44 @@
 import { HttpClient, HttpEventType } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subscription, firstValueFrom } from 'rxjs';
 import { Api, lireErreur } from '../../../core/api/api';
-import { ETAPES_EN_COURS, FichierDepose, MessageDiscussion, PieceJointe, SuiviTache } from '../../../core/api/modeles';
+import {
+  ActiviteAgent, CharteLogo, CouvertureVeille, ETAPES_EN_COURS, FichierDepose, LimitesImages,
+  MessageDiscussion, NavigationAgent, PhotoJointe, PieceJointe, SuiviTache,
+} from '../../../core/api/modeles';
 import { AuthService } from '../../../core/services/auth.service';
 import { ConversationService, NouveauMessage } from '../../../core/services/conversation.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { CarteCharte } from './carte-charte';
+import { DetailEtude } from './detail-etude';
+import { Visionneuse } from './visionneuse';
 import { VoiceRecorder } from './voice-recorder';
 
 const TAILLE_MAX = 200 * 1024 * 1024;  // limite du serveur (la plus grande famille : vidéo)
 const FICHIERS_MAX = 10;               // par message
+const PHOTOS_MAX = 4;                  // par message
 const VOCAL_MAX_S = 120;               // durée maximale d'un message vocal
 const SUIVI_MS = 2000;                 // relecture des messages tant qu'une réponse est attendue
+const ATTENTE_VOIX_MS = 30000;         // dialogue : sans voix 30 s après la réponse, on reprend l'écoute
+
+/** Pages que l'équipe peut proposer d'ouvrir (page_id du serveur → route de cette interface). */
+const PAGES: Record<string, string> = {
+  identite_marque: '/identite',
+  collaborateurs: '/collaborateurs',
+  contact: '/contact',
+  sauvegardes: '/restauration',
+  consommation: '/consommation',
+  discussion: '/conversation',
+  accueil: '/conversation',
+};
+
+const ACTIONS_AGENT: Record<string, string> = {
+  demander_image: 'a demandé une image',
+  preparer_publication: 'a préparé une publication',
+  proposer_creneaux: 'a proposé des créneaux de publication',
+  generer_pdf: 'a écrit un document',
+};
 
 /** Fichier joint au prochain message : envoyé au serveur dès qu'il est choisi. */
 interface Envoi {
@@ -27,6 +53,7 @@ interface Envoi {
 
 @Component({
   selector: 'app-conversation-page',
+  imports: [CarteCharte, DetailEtude, Visionneuse],
   templateUrl: './conversation-page.html',
   styleUrl: './conversation-page.scss',
 })
@@ -58,8 +85,22 @@ export class ConversationPage {
   draft = signal('');
   busy = signal(false);
   uploads = signal<Envoi[]>([]);
-  /** Réponse libre à une question à choix (« Autre… »). */
+  photos = signal<PhotoJointe[]>([]);
+  /** Réponse libre à une question à choix (« Autre… »), ou retouche d'une image. */
   replyTo = signal<string | null>(null);
+  retouch = signal(false);
+  limits = signal<LimitesImages | null>(null);
+  charteLogo = signal<CharteLogo | null>(null);
+  /** Réponses affichées en entier alors que le mode synthétique est actif. */
+  expanded = signal<ReadonlySet<string>>(new Set());
+  /** Choix de fichiers à télécharger en ZIP. */
+  selecting = signal(false);
+  chosen = signal<ReadonlySet<string>>(new Set());
+  zipping = signal(false);
+  viewer = signal<PieceJointe | null>(null);
+  dragOver = signal(false);
+  /** Progression des tâches en cours (relue sur /taches quand le message ne la porte pas). */
+  private progress = signal<Record<string, { message: string; pourcentage?: number }>>({});
   private brouillonId: string | null = null;
   private cle = 0;
   /** Conversation que cette page vient de créer : la navigation vers elle ne doit rien vider. */
@@ -73,6 +114,8 @@ export class ConversationPage {
   /** Dialogue vocal en attente d'un geste (personne n'a parlé) : on n'écoute plus d'office. */
   paused = signal(false);
   playing = signal<string | null>(null);
+  /** Lecture mise en pause par la personne. */
+  playbackPaused = signal(false);
   /** Lectures demandées à la main, en attente de l'audio. */
   requested = signal<ReadonlySet<string>>(new Set());
   private player = new Audio();
@@ -83,6 +126,7 @@ export class ConversationPage {
   private voiceSince = Date.now();
 
   voiceMode = this.conv.voiceMode;
+  short = computed(() => this.conv.preferences().mode_dialogue === 'synthetique');
 
   // ---------- Dérivés ----------
   hasConversation = computed(() => !!this.id());
@@ -94,22 +138,39 @@ export class ConversationPage {
   canSend = computed(() =>
     this.draft().trim().length > 0 && !this.busy() && !this.thinking() && !this.uploading() && !this.recording() && !this.transcribing());
 
+  /** Étape en cours, rédigée par la plateforme, sous l'indicateur de réflexion. */
+  step = computed(() => {
+    const m = [...this.messages()].reverse().find(x => this.inProgress(x));
+    if (!m) return null;
+    const p = m.traitement?.progression ?? (m.traitement?.tache_id ? this.progress()[m.traitement.tache_id] : undefined);
+    return p?.message ? { message: p.message, pourcentage: p.pourcentage ?? null } : null;
+  });
+
+  pieceCount = computed(() => this.messages().reduce((n, m) => n + this.attachments(m).length, 0));
+
+  /** Dernière étape de la création de charte : ses boutons ne s'affichent que là. */
+  activeCard = computed(() => {
+    const c = this.charteLogo()?.creation;
+    if (!c) return null;
+    return [...this.messages()].reverse().find(m => m.contenu.carte?.creation_id === c.id && m.contenu.carte.tour === c.tour)?.id ?? null;
+  });
+
   /** En dialogue vocal : une réponse récente dont la voix n'est pas encore prête. */
   awaitingVoice = computed(() => this.voiceMode() && this.messages().some(m =>
     m.auteur === 'agent' && !m.contenu.lecture && !this.played.has(m.id)
     && new Date(m.cree_le).getTime() >= this.voiceSince - 5000
-    && Date.now() - new Date(m.cree_le).getTime() < 60000));
+    && Date.now() - new Date(m.cree_le).getTime() < ATTENTE_VOIX_MS));
 
   private waiting = computed(() => this.thinking() || this.requested().size > 0 || this.awaitingVoice());
 
   voiceStatus = computed(() =>
-    this.recording() ? `Je vous écoute… ${this.clock(this.seconds())}`
+    this.recording() ? `Vous parlez… l’envoi se fera quand vous aurez fini (${this.clock(this.seconds())})`
     : this.transcribing() ? 'Transcription de votre message…'
-    : this.busy() || this.thinking() ? 'L’équipe IA réfléchit…'
-    : this.playing() ? 'L’équipe IA vous répond…'
+    : this.busy() || this.thinking() ? 'L’équipe IA prépare sa réponse'
+    : this.playing() ? (this.playbackPaused() ? 'Lecture en pause' : 'L’équipe IA vous répond')
     : this.awaitingVoice() ? 'Préparation de la voix…'
     : this.paused() ? 'En pause : touchez « Parler » quand vous êtes prêt.'
-    : 'Dialogue vocal actif');
+    : 'À l’écoute : parlez quand vous voulez');
 
   constructor() {
     // Changement de conversation.
@@ -118,14 +179,17 @@ export class ConversationPage {
       untracked(() => this.open(id));
     });
 
-    // Point animé dans la sidebar, et titre rafraîchi quand une réponse arrive.
+    // Point animé dans la sidebar, titre et limites d'images rafraîchis quand une réponse arrive.
     let wasThinking = false;
     effect(() => {
       const id = this.id();
       const now = this.thinking();
       untracked(() => {
         if (id) this.conv.setPending(id, now);
-        if (wasThinking && !now) void this.conv.refreshList();
+        if (wasThinking && !now) {
+          void this.conv.refreshList();
+          void this.loadLimits();
+        }
       });
       wasThinking = now;
     });
@@ -173,10 +237,17 @@ export class ConversationPage {
     this.stopPlayback();
     this.uploads().forEach(u => u.abonnement?.unsubscribe());
     this.uploads.set([]);
+    this.photos.set([]);
     this.messages.set([]);
     this.draft.set('');
     this.error.set('');
     this.replyTo.set(null);
+    this.retouch.set(false);
+    this.charteLogo.set(null);
+    this.expanded.set(new Set());
+    this.leaveSelection();
+    this.viewer.set(null);
+    this.progress.set({});
     this.brouillonId = null;
     this.played.clear();
     this.resizeBox();
@@ -184,6 +255,7 @@ export class ConversationPage {
     if (id) {
       this.loading.set(true);
       void this.refresh(true);
+      void this.loadLimits();
     }
   }
 
@@ -196,6 +268,10 @@ export class ConversationPage {
       this.messages.set(messages);
       this.requested.update(s => new Set([...s].filter(mid => !messages.find(m => m.id === mid)?.contenu.lecture)));
       this.feedQueue(messages);
+      void this.followTasks(messages);
+      if (messages.some(m => m.contenu.carte)) {
+        this.charteLogo.set(await this.api.get<CharteLogo>('/charte-logo').catch(() => null));
+      }
     } catch (e) {
       if (first) {
         this.toast.show(lireErreur(e).message);
@@ -203,6 +279,28 @@ export class ConversationPage {
       }
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /** Progression des tâches en cours, quand le message ne la porte pas encore. */
+  private async followTasks(messages: MessageDiscussion[]) {
+    for (const m of messages) {
+      const tache = m.traitement?.tache_id;
+      if (!this.inProgress(m) || !tache || m.traitement?.progression) continue;
+      try {
+        const suivi = await this.api.get<SuiviTache>(`/taches/${tache}`);
+        const p = suivi.progression;
+        if (p?.message) this.progress.update(all => ({ ...all, [tache]: { message: p.message, pourcentage: p.pourcentage } }));
+      } catch { /* le suivi est un confort : l'indicateur reste affiché */ }
+    }
+  }
+
+  private async loadLimits() {
+    try {
+      const l = await this.api.get<LimitesImages>('/images/limites');
+      this.limits.set(l?.creations && l?.modifications ? l : null);
+    } catch {
+      this.limits.set(null);
     }
   }
 
@@ -239,6 +337,106 @@ export class ConversationPage {
     return [...(m.contenu.fichiers ?? []), ...(m.contenu.pieces ?? [])];
   }
 
+  isImage(p: PieceJointe) {
+    return !!p.url && (p.famille === 'image' || p.type.startsWith('image/'));
+  }
+
+  isVideo(p: PieceJointe) {
+    return !!p.url && (p.famille === 'video' || p.type.startsWith('video/'));
+  }
+
+  downloadUrl(url: string) {
+    return url + (url.includes('?') ? '&' : '?') + 'telecharger=true';
+  }
+
+  size(octets: number) {
+    if (octets < 1024) return `${octets} o`;
+    if (octets < 1024 * 1024) return `${Math.ceil(octets / 1024)} Ko`;
+    return `${(octets / (1024 * 1024)).toFixed(1).replace('.', ',')} Mo`;
+  }
+
+  /** Texte à l'écran : la version courte en mode synthétique, sauf si la personne a tout déplié. */
+  text(m: MessageDiscussion) {
+    const court = this.short() && !this.expanded().has(m.id);
+    return (court ? m.contenu.texte_court : undefined) ?? m.contenu.texte;
+  }
+
+  toggleFull(id: string) {
+    this.expanded.update(s => {
+      const copy = new Set(s);
+      if (!copy.delete(id)) copy.add(id);
+      return copy;
+    });
+  }
+
+  /** Liens web : http(s) seulement. */
+  webLink(url: string) {
+    return /^https?:\/\//i.test(url) ? url : null;
+  }
+
+  domain(url: string) {
+    try {
+      return new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+      return '';
+    }
+  }
+
+  coverageSummary(c: CouvertureVeille) {
+    if (c.indisponible) return `Veille sur le web indisponible : ${c.indisponible}`;
+    const lues = c.pages_lues ?? 0;
+    const sources = c.sources ?? 0;
+    const manquees = c.inaccessibles?.length ?? 0;
+    return `Veille : ${lues} page${lues > 1 ? 's' : ''} lue${lues > 1 ? 's' : ''}, ${sources} source${sources > 1 ? 's' : ''}`
+      + (manquees ? `, ${manquees} inaccessible${manquees > 1 ? 's' : ''}` : '');
+  }
+
+  activitySummary(m: MessageDiscussion) {
+    const activite = m.contenu.activite ?? [];
+    if (activite.some(a => a.type === 'action')) return 'Suite donnée par l’équipe';
+    const n = activite.filter(a => a.type !== 'difficulte').length;
+    const agent = m.agent ? this.agentName(m.agent) : 'L’équipe';
+    return n ? `${agent} a fait appel à ${n} collègue${n > 1 ? 's' : ''}` : `${agent} a signalé une difficulté`;
+  }
+
+  activityLine(a: ActiviteAgent) {
+    const demandeur = this.agentName(a.demandeur);
+    const executant = a.executant ? this.agentName(a.executant) : 'un collègue';
+    if (a.type === 'difficulte') return `${demandeur} a signalé une difficulté`;
+    if (a.type === 'action') {
+      const quoi = ACTIONS_AGENT[a.capacite ?? ''] ?? 'a lancé une action';
+      return a.statut === 'terminee' ? `${demandeur} ${quoi}` : `${demandeur} ${quoi} : refusé`;
+    }
+    const verbe = a.type === 'consultation' ? 'a consulté' : 'a confié une tâche à';
+    const issue = a.statut === 'refusee' ? ' : refusé' : a.statut === 'echec' ? ' : échec' : '';
+    return `${demandeur} ${verbe} ${executant}${issue}`;
+  }
+
+  activityTone(a: ActiviteAgent) {
+    return a.statut === 'terminee' || a.statut === 'acceptee' ? 'ok'
+      : a.statut === 'refusee' || a.statut === 'echec' ? 'bad' : 'warn';
+  }
+
+  // ---------- Pages proposées par l'équipe ----------
+
+  navigations(m: MessageDiscussion): NavigationAgent[] {
+    const liste = (m.contenu.activite ?? [])
+      .flatMap(a => (a.navigation && (a.statut === 'terminee' || a.navigation.mode === 'bouton') ? [a.navigation] : []));
+    const refus = m.contenu.refus?.navigation;
+    return refus ? [...liste, refus] : liste;
+  }
+
+  pageAvailable(n: NavigationAgent) {
+    return n.page_id in PAGES;
+  }
+
+  openPage(n: NavigationAgent) {
+    const chemin = PAGES[n.page_id];
+    if (!chemin) return;
+    const params = n.ancre && n.contexte_id ? { [n.ancre]: n.contexte_id } : {};
+    void this.router.navigate([chemin], { queryParams: params });
+  }
+
   time(iso: string) {
     return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   }
@@ -272,8 +470,21 @@ export class ConversationPage {
   }
 
   answerOther(m: MessageDiscussion) {
+    this.retouch.set(false);
     this.replyTo.set(m.id);
     this.box()?.nativeElement.focus();
+  }
+
+  /** Retouche d'une image de Hugo : la réponse part avec repond_a = le message de l'image. */
+  retouchImage(m: MessageDiscussion) {
+    this.retouch.set(true);
+    this.replyTo.set(m.id);
+    this.box()?.nativeElement.focus();
+  }
+
+  cancelReply() {
+    this.replyTo.set(null);
+    this.retouch.set(false);
   }
 
   send() {
@@ -292,12 +503,17 @@ export class ConversationPage {
       if (this.brouillonId) message.brouillon_id = this.brouillonId;
       const fichiers = this.readyFiles();
       if (fichiers.length) message.fichiers = fichiers;
+      if (this.photos().length) message.photos = this.photos().map(p => p.id);
+      // Dialogue vocal : la réponse sera lue dans la langue choisie, sans toucher aux préférences.
+      if (this.voiceMode()) message.dialogue_vocal = this.conv.preferences().langue_voix;
 
       const sent = await this.conv.send(id, message);
       this.messages.update(list => [...list.filter(m => m.id !== sent.id), sent]);
       this.draft.set('');
       this.uploads.set([]);
+      this.photos.set([]);
       this.replyTo.set(null);
+      this.retouch.set(false);
       this.brouillonId = null;
       this.resizeBox();
       void this.conv.refreshList(); // le serveur donne son titre à la conversation
@@ -318,13 +534,57 @@ export class ConversationPage {
     });
   }
 
+  // ---------- Photos (POST /conversations/{id}/photos) ----------
+
+  async addPhoto(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (this.photos().length >= PHOTOS_MAX) {
+      this.toast.show(`${PHOTOS_MAX} photos au plus par message.`);
+      return;
+    }
+    this.error.set('');
+    try {
+      const id = await this.ensureConversation();
+      const photo = await this.api.posterFichier<PhotoJointe>(`/conversations/${id}/photos`, file);
+      this.photos.update(l => [...l, photo]);
+    } catch (e) {
+      this.error.set(lireErreur(e).message);
+    }
+  }
+
+  removePhoto(id: string) {
+    this.photos.update(l => l.filter(p => p.id !== id));
+  }
+
   // ---------- Pièces jointes (POST /conversations/{id}/fichiers) ----------
 
-  async addFiles(input: HTMLInputElement) {
-    let files = Array.from(input.files ?? []);
+  addFiles(input: HTMLInputElement) {
+    const files = Array.from(input.files ?? []);
     input.value = ''; // permet de rechoisir le même fichier
-    if (!files.length) return;
+    return this.upload(files);
+  }
 
+  onDragOver(ev: DragEvent) {
+    if (!ev.dataTransfer?.types.includes('Files')) return;
+    ev.preventDefault();
+    this.dragOver.set(true);
+  }
+
+  onDragLeave(ev: DragEvent) {
+    const vers = ev.relatedTarget as Node | null;
+    if (!vers || !(ev.currentTarget as HTMLElement).contains(vers)) this.dragOver.set(false);
+  }
+
+  onDrop(ev: DragEvent) {
+    ev.preventDefault();
+    this.dragOver.set(false);
+    return this.upload(Array.from(ev.dataTransfer?.files ?? []));
+  }
+
+  private async upload(files: File[]) {
+    if (!files.length) return;
     const room = FICHIERS_MAX - this.uploads().length;
     if (files.length > room) {
       this.toast.show(`${FICHIERS_MAX} fichiers au plus par message : envoyez les autres dans un second message.`);
@@ -357,7 +617,7 @@ export class ConversationPage {
             if (ev.type === HttpEventType.UploadProgress && ev.total) {
               this.patchUpload(envoi.cle, { pourcentage: Math.round((100 * ev.loaded) / ev.total) });
             } else if (ev.type === HttpEventType.Response && ev.body) {
-              const refus = ev.body.refuses.map(r => `${r.nom} : ${r.motif}`).join(' · ');
+              const refus = ev.body.refuses.map(r => `écarté de l’archive : ${r.nom} (${r.motif})`).join(' · ');
               this.patchUpload(envoi.cle, { etat: 'pret', pourcentage: 100, depot: ev.body, message: refus || undefined });
             }
           },
@@ -384,6 +644,59 @@ export class ConversationPage {
       .map(p => (p.texte_id ? { id: p.id, texte_id: p.texte_id } : { id: p.id }));
   }
 
+  // ---------- Téléchargement en ZIP (POST /conversations/{id}/archive) ----------
+
+  toggleChosen(id: string) {
+    this.chosen.update(s => {
+      const copy = new Set(s);
+      if (!copy.delete(id)) copy.add(id);
+      return copy;
+    });
+  }
+
+  chooseAll() {
+    this.chosen.set(new Set(this.messages().flatMap(m => this.attachments(m)).map(p => p.id)));
+  }
+
+  leaveSelection() {
+    this.selecting.set(false);
+    this.chosen.set(new Set());
+  }
+
+  async downloadZip() {
+    const id = this.id();
+    if (!id || !this.chosen().size) return;
+    this.zipping.set(true);
+    this.error.set('');
+    try {
+      const zip = await firstValueFrom(this.http.post(`/v1/conversations/${id}/archive`,
+        { pieces: [...this.chosen()] }, { responseType: 'blob' }));
+      const lien = document.createElement('a');
+      lien.href = URL.createObjectURL(zip);
+      lien.download = 'conversation.zip';
+      lien.click();
+      setTimeout(() => URL.revokeObjectURL(lien.href), 10000);
+      this.leaveSelection();
+    } catch (e) {
+      // L'erreur arrive en Blob : on la relit en JSON pour afficher la cause.
+      const corps = (e as { error?: Blob }).error;
+      try {
+        this.error.set(JSON.parse(await corps!.text()).erreur.message);
+      } catch {
+        this.error.set(lireErreur(e).message);
+      }
+    } finally {
+      this.zipping.set(false);
+    }
+  }
+
+  // ---------- Création de la charte ----------
+
+  onCharte(etat: CharteLogo) {
+    this.charteLogo.set(etat);
+    void this.refresh();
+  }
+
   // ---------- Dictée et dialogue vocal ----------
 
   /** Micro : un message vocal, transcrit par la plateforme et placé dans la zone de saisie. */
@@ -392,14 +705,9 @@ export class ConversationPage {
     void this.record('dictee');
   }
 
-  async toggleVoiceMode() {
+  toggleVoiceMode() {
     const on = !this.voiceMode();
-    try {
-      await this.conv.setVoiceMode(on);
-    } catch (e) {
-      this.toast.show(lireErreur(e).message);
-      return;
-    }
+    this.conv.setVoiceMode(on);
     if (on) {
       this.voiceSince = Date.now();
       this.paused.set(false);
@@ -411,7 +719,7 @@ export class ConversationPage {
     }
   }
 
-  /** Reprend l'écoute après une pause (personne n'avait parlé). */
+  /** Reprend l'écoute après une pause (personne n'avait parlé), ou coupe la voix pour parler. */
   speakNow() {
     this.stopPlayback();
     this.paused.set(false);
@@ -449,7 +757,7 @@ export class ConversationPage {
     } catch {
       this.recording.set(null);
       this.toast.show('Le micro n’est pas accessible : autorisez-le dans le navigateur.');
-      if (mode === 'dialogue') void this.toggleVoiceMode();
+      if (mode === 'dialogue') this.toggleVoiceMode();
     }
   }
 
@@ -515,11 +823,24 @@ export class ConversationPage {
     }
   }
 
+  /** Pause et reprise de la lecture en cours. */
+  togglePause() {
+    if (!this.playing()) return;
+    if (this.player.paused) {
+      void this.player.play().catch(() => this.next());
+      this.playbackPaused.set(false);
+    } else {
+      this.player.pause();
+      this.playbackPaused.set(true);
+    }
+  }
+
   stopPlayback() {
     this.queue = [];
     this.player.pause();
     this.forgetCurrent();
     this.playing.set(null);
+    this.playbackPaused.set(false);
   }
 
   /** Ajoute à la file les voix prêtes : demandées à la main, ou récentes en dialogue vocal. */
@@ -539,6 +860,7 @@ export class ConversationPage {
 
   private next() {
     this.forgetCurrent();
+    this.playbackPaused.set(false);
     const item = this.queue.shift();
     if (!item) {
       this.playing.set(null);
@@ -547,7 +869,7 @@ export class ConversationPage {
     this.playing.set(item.id);
     this.current = { id: item.id, conversation: this.id()! };
     this.player.src = item.url;
-    this.player.playbackRate = 1;
+    this.player.playbackRate = this.conv.preferences().vitesse_voix || 1;
     void this.player.play().catch(() => this.next());
   }
 

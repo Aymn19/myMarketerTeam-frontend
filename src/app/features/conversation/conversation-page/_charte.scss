@@ -1,0 +1,78 @@
+// Charte graphique v1.1, limitée à la conversation : jetons et composants de base.
+// Les jetons sont posés sur l'hôte du composant ; les styles globaux de l'application ne changent pas.
+
+:host {
+  --c-surface: #F8FAFF;
+  --c-surface-raised: #FFFFFF;
+  --c-surface-tint: #E6E9FF;
+  --c-line: #D3D8F0;
+  --c-line-strong: #7F86B0;
+  --c-ink: #0B0F3B;
+  --c-ink-muted: #4A507A;
+  --c-violet-texte: #6A2BEF;
+  --c-violet: #7A3BFF;
+  --c-lien: #0060C0;
+  --c-electrique: #00B4FF;   // barres de progression seulement, jamais en texte
+  --c-succes: #137A4B;  --c-succes-bg: #E3F5EC;
+  --c-alerte: #9A5B00;  --c-alerte-bg: #FFF1DB;
+  --c-erreur: #C62839;  --c-erreur-bg: #FDE7E9;
+  --c-degrade: linear-gradient(135deg, #7A3BFF 0%, #00B4FF 100%);
+  --c-ombre: 0 4px 16px rgba(11, 15, 59, .06);
+  --f-titre: 'Montserrat', sans-serif;
+  --f-texte: 'Inter', sans-serif;
+  color: var(--c-ink);
+}
+
+:focus-visible { outline: 2px solid var(--c-violet); outline-offset: 2px; }
+
+// Typographie (Inter pour le texte, Montserrat pour les titres et les boutons).
+.small { font: 400 14px/20px var(--f-texte); }
+.muted { font: 400 12px/16px var(--f-texte); color: var(--c-ink-muted); }
+.label { font: 500 13px/18px var(--f-texte); color: var(--c-ink-muted); }
+
+// Boutons : principal violet (un par vue), secondaire au contour, discret en lien bleu.
+%btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 8px 20px; border-radius: 999px;
+  font: 600 15px/20px var(--f-titre); cursor: pointer;
+  &:disabled { opacity: .45; cursor: not-allowed; }
+}
+.btn-primary { @extend %btn; border: 0; background: var(--c-violet); color: #fff; }
+.btn-secondary {
+  @extend %btn; border: 1px solid var(--c-line-strong); background: var(--c-surface-raised); color: var(--c-ink);
+  &:hover:not(:disabled) { background: var(--c-surface-tint); }
+}
+.btn-link {
+  min-height: 32px; padding: 4px 8px; border: 0; border-radius: 6px; background: none;
+  font: 500 14px/20px var(--f-texte); color: var(--c-lien); cursor: pointer;
+  &:hover:not(:disabled) { text-decoration: underline; }
+  &:disabled { color: var(--c-ink-muted); cursor: default; text-decoration: none; }
+}
+
+// Badges : rayon 6, une couleur et un mot.
+.badge {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px;
+  background: var(--c-surface-tint); color: var(--c-violet-texte); font: 500 12px/16px var(--f-texte);
+  &.ok { background: var(--c-succes-bg); color: var(--c-succes); }
+  &.warn { background: var(--c-alerte-bg); color: var(--c-alerte); }
+  &.bad { background: var(--c-erreur-bg); color: var(--c-erreur); }
+}
+
+// Carte : blanche, bord léger, rayon 16, 24 de marge intérieure, une seule ombre.
+.card {
+  padding: 24px; border: 1px solid var(--c-line); border-radius: 16px;
+  background: var(--c-surface-raised); box-shadow: var(--c-ombre);
+}
+.card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px;
+  h3 { font: 600 16px/24px var(--f-titre); }
+}
+
+// Messages d'état.
+.alert-error, .alert-warn, .alert-info {
+  padding: 8px 12px; border-radius: 10px; font: 400 14px/20px var(--f-texte);
+}
+.alert-error { background: var(--c-erreur-bg); color: var(--c-erreur); }
+.alert-warn { background: var(--c-alerte-bg); color: var(--c-alerte); }
+.alert-info { background: var(--c-surface-tint); color: var(--c-ink); }
+.bad { color: var(--c-erreur); }

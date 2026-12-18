@@ -1,0 +1,44 @@
+@use 'charte';
+
+:host { display: block; width: 100%; }
+
+// Blocs repliables sous une réponse : activité, couverture de la veille, détail de l'étude.
+.fold {
+  width: 100%; border: 1px solid var(--c-line); border-radius: 10px; background: var(--c-surface-raised);
+  summary {
+    display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; list-style: none;
+    font: 500 13px/18px var(--f-texte); color: var(--c-ink-muted);
+    &::-webkit-details-marker { display: none; }
+    &::before {
+      content: ''; width: 6px; height: 6px; flex: none; margin-right: 4px;
+      border-right: 1.75px solid currentColor; border-bottom: 1.75px solid currentColor;
+      transform: rotate(-45deg); transition: transform .15s;
+    }
+  }
+  &[open] summary::before { transform: rotate(45deg); }
+  > .study-body { padding: 0 12px 12px 28px; }
+}
+.plain { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; font: 400 14px/20px var(--f-texte); }
+
+// Étude de marché de Tom.
+summary .badge { margin-left: auto; }
+.study-body {
+  display: flex; flex-direction: column; gap: 12px;
+  h4 { margin-top: 8px; font: 600 14px/20px var(--f-titre); }
+  h5 { margin-bottom: 4px; font: 500 13px/18px var(--f-texte); color: var(--c-ink-muted); }
+}
+.table {
+  width: 100%; border-collapse: collapse; font: 400 14px/20px var(--f-texte); font-variant-numeric: tabular-nums;
+  th, td { padding: 8px; border-bottom: 1px solid var(--c-line); text-align: right; }
+  th:first-child { text-align: left; }
+  thead th { font: 500 12px/16px var(--f-texte); color: var(--c-ink-muted); }
+}
+.swot {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  section { padding: 12px; border-radius: 10px; background: var(--c-surface); }
+  .plain { font-size: 13px; line-height: 18px; gap: 4px; }
+}
+.parts .part-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+
+@media (max-width: 640px) { .swot { grid-template-columns: 1fr; } }

@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Api } from '../api/api';
-import { AgentCatalogue, Conversation, MessageDiscussion, Preferences } from '../api/modeles';
+import { AgentCatalogue, Conversation, Langue, MessageDiscussion, Preferences } from '../api/modeles';
 
 export interface ConversationGroup { label: string; items: Conversation[]; }
 
@@ -10,6 +10,10 @@ export interface NouveauMessage {
   repond_a?: string;
   brouillon_id?: string;
   fichiers?: { id: string; texte_id?: string }[];
+  /** Photos jointes (4 au plus), déposées avant l'envoi. */
+  photos?: string[];
+  /** Dialogue vocal : la réponse est lue à voix haute dans cette langue, sans toucher aux préférences. */
+  dialogue_vocal?: Langue;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -30,8 +34,11 @@ export class ConversationService {
   /** Conversations dont une réponse est attendue (point animé dans la sidebar). */
   pending = signal<ReadonlySet<string>>(new Set());
 
-  /** Dialogue vocal = lecture automatique des réponses, préférence enregistrée côté serveur. */
-  voiceMode = computed(() => this.preferences().lecture_auto);
+  /**
+   * Dialogue vocal : état de cet onglet seulement. Chaque message envoyé pendant le dialogue
+   * porte `dialogue_vocal` ; la préférence « lecture automatique » n'est plus modifiée.
+   */
+  voiceMode = signal(false);
 
   /** Conversations de la plus récente à la plus ancienne, regroupées par période. */
   groups = computed<ConversationGroup[]>(() => {
@@ -81,6 +88,7 @@ export class ConversationService {
     this.conversations.set([]);
     this.agents.set([]);
     this.pending.set(new Set());
+    this.voiceMode.set(false);
     this.loaded.set(false);
   }
 
@@ -98,17 +106,8 @@ export class ConversationService {
     return this.api.post<MessageDiscussion>(`/conversations/${id}/messages`, message);
   }
 
-  /** Active ou coupe la lecture automatique ; revient en arrière si le serveur refuse. */
-  async setVoiceMode(on: boolean) {
-    const before = this.preferences();
-    const next = { ...before, lecture_auto: on };
-    this.preferences.set(next);
-    try {
-      this.preferences.set(await this.api.put<Preferences>('/moi/preferences', next));
-    } catch (e) {
-      this.preferences.set(before);
-      throw e;
-    }
+  setVoiceMode(on: boolean) {
+    this.voiceMode.set(on);
   }
 
   setPending(id: string, waiting: boolean) {
