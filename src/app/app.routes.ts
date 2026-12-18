@@ -51,6 +51,8 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'conversation' },
       { matcher: conversationMatcher, title: 'Conversation',
         loadComponent: () => import('./features/conversation/conversation-page/conversation-page').then(m => m.ConversationPage) },
+      { path: 'veille', title: 'Veille',
+        loadComponent: () => import('./features/veille/veille-page/veille-page.component').then(m => m.VeillePageComponent) },
       { path: 'identite', title: 'Identité de marque',
         loadComponent: () => import('./features/identite/identite-page/identite-page.component').then(m => m.IdentitePageComponent) },
       { path: 'collaborateurs', title: 'Collaborateurs',

@@ -1,0 +1,234 @@
+<header>
+  <h1>Veille</h1>
+  <p class="subtitle">Sam suit le web pour vos agents : choisissez quand il passe et ce qu’il surveille. Chaque passage remet un bulletin sourcé à l’agent concerné.</p>
+</header>
+
+<div class="tabs" role="tablist" aria-label="Veille">
+  <button type="button" role="tab" class="tab" [class.on]="onglet() === 'suivi'"
+          [attr.aria-selected]="onglet() === 'suivi'" (click)="onglet.set('suivi')">Planning et sujets suivis</button>
+  <button type="button" role="tab" class="tab" [class.on]="onglet() === 'bulletins'"
+          [attr.aria-selected]="onglet() === 'bulletins'" (click)="onglet.set('bulletins')">
+    Bulletins @if (nonLus()) { <span class="count" aria-label="non lus">{{ nonLus() }}</span> }
+  </button>
+</div>
+
+@if (chargement()) {
+  <p class="lead" role="status">Chargement de la veille…</p>
+} @else if (erreur()) {
+  <div class="warn" role="alert">
+    <strong>La veille n’a pas pu être chargée</strong>
+    <span>{{ erreur() }}</span>
+    <button type="button" class="btn-tertiary" (click)="charger()">Réessayer</button>
+  </div>
+} @else if (onglet() === 'suivi') {
+
+  @if (gratuite()) {
+    <div class="info">
+      <strong>Veille automatique incluse dans les offres Standard et Premium</strong>
+      <span>Avec l’offre Gratuite, Sam fait une veille quand vous la lui demandez dans une conversation.</span>
+    </div>
+  }
+
+  <!-- Planning : le semainier -->
+  @if (planning(); as p) {
+    <section class="card" aria-labelledby="titre-planning">
+      <div class="card-head">
+        <div>
+          <h2 id="titre-planning" class="h3">Passage de Sam</h2>
+          <p class="lead">{{ cadence(p) }}</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" [checked]="p.actif" [disabled]="enregistrement() || gratuite()"
+                 (change)="changerPlanning({ actif: !p.actif })" />
+          <span class="switch-track" aria-hidden="true"><i></i></span>
+          <span>Veille automatique</span>
+        </label>
+      </div>
+
+      <div class="levels" role="radiogroup" aria-label="Fréquence">
+        @for (f of frequences; track f.code) {
+          <button type="button" class="lvl" role="radio" [class.on]="p.frequence === f.code"
+                  [attr.aria-checked]="p.frequence === f.code" [disabled]="enregistrement() || gratuite() || !p.actif"
+                  (click)="changerPlanning({ frequence: f.code })">{{ f.libelle }}</button>
+        }
+      </div>
+
+      <ol class="week" [class.off]="!p.actif" [attr.aria-label]="p.frequence === 'quotidienne' ? 'Tous les jours' : 'Jour de passage'">
+        @for (j of jours; track j; let i = $index) {
+          <li>
+            <button type="button" class="day" [class.on]="joursActifs().has(i + 1)"
+                    [attr.aria-pressed]="joursActifs().has(i + 1)"
+                    [disabled]="enregistrement() || gratuite() || !p.actif || p.frequence === 'quotidienne'"
+                    (click)="choisirJour(i + 1)">
+              <span class="day-short">{{ j.slice(0, 3) }}</span>
+              <span class="day-long">{{ j }}</span>
+            </button>
+          </li>
+        }
+      </ol>
+
+      <div class="next">
+        @if (p.actif && p.prochaine) {
+          <span>Prochain passage</span>
+          <strong>{{ p.prochaine | date: 'EEEE d MMMM' : '' : 'fr' }}</strong>
+        } @else if (p.actif) {
+          <span>Prochain passage</span><strong>dès votre premier sujet suivi</strong>
+        }
+        <span class="next-scope">
+          {{ actifs() }} sujet{{ actifs() > 1 ? 's' : '' }} suivi{{ actifs() > 1 ? 's' : '' }}
+          @if (pays().length) { · {{ pays().join(', ') }} }
+        </span>
+      </div>
+    </section>
+  }
+
+  <!-- Sujets suivis -->
+  <section class="card" aria-labelledby="titre-sujets">
+    <div class="card-head">
+      <div>
+        <h2 id="titre-sujets" class="h3">Sujets suivis</h2>
+        <p class="lead">Chaque sujet est suivi pour un agent, qui reçoit le bulletin à son prochain travail.</p>
+      </div>
+      <button type="button" class="btn btn-secondary add" [disabled]="gratuite()" (click)="ouvrirFormulaire()">Suivre un sujet</button>
+    </div>
+
+    @if (abonnements().length) {
+      <ul class="subjects">
+        @for (a of abonnements(); track a.id) {
+          <li class="subject" [class.paused]="!a.actif">
+            <span class="who" [style.--agent]="agent(a.agent)?.couleur ?? 'var(--brand)'">
+              <i aria-hidden="true">{{ nomAgent(a.agent).charAt(0) }}</i>
+              <span><b>{{ nomAgent(a.agent) }}</b><small>{{ agent(a.agent)?.titre }}</small></span>
+            </span>
+            <div class="what">
+              <strong>{{ a.intitule }}</strong>
+              <div class="tags">
+                <span class="role-badge">{{ libelleType(a.type_sujet) }}</span>
+                <span class="role-badge">{{ a.pays }}</span>
+                @for (e of a.entites; track e) { <span class="entity">{{ e }}</span> }
+              </div>
+            </div>
+            <span class="when">
+              @if (!a.actif) { En pause }
+              @else if (a.derniere_couverture) { Couvert jusqu’au {{ a.derniere_couverture | date: 'd MMM' : '' : 'fr' }} }
+              @else { Pas encore couvert }
+            </span>
+            <span class="actions">
+              <button type="button" class="btn-tertiary" (click)="basculer(a)">{{ a.actif ? 'Mettre en pause' : 'Reprendre' }}</button>
+              <button type="button" class="btn-tertiary danger" (click)="aRetirer.set(a)">Retirer</button>
+            </span>
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="empty">
+        <strong>Aucun sujet suivi</strong>
+        <p>Ajoutez un sujet, par exemple « Prix des concurrents à Tunis » pour Mia : Sam le cherchera à chaque passage.</p>
+      </div>
+    }
+  </section>
+
+} @else {
+
+  <!-- Bulletins -->
+  @for (b of bulletins(); track b.id) {
+    <article class="card bulletin" [class.unread]="!b.lu_le">
+      <header class="bulletin-head">
+        <span class="who" [style.--agent]="agent(b.destinataire)?.couleur ?? 'var(--brand)'">
+          <i aria-hidden="true">{{ nomAgent(b.destinataire).charAt(0) }}</i>
+          <span><b>Pour {{ nomAgent(b.destinataire) }}</b><small>Veille du {{ b.cree_le | date: 'd MMMM y' : '' : 'fr' }}</small></span>
+        </span>
+        <span class="state" [class.read]="!!b.lu_le">
+          {{ b.lu_le ? 'Lu par ' + nomAgent(b.destinataire) + ' le ' + (b.lu_le | date: 'd MMM' : '' : 'fr') : 'En attente de ' + nomAgent(b.destinataire) }}
+        </span>
+      </header>
+      @if (b.livraison.resume) { <p class="summary">{{ b.livraison.resume }}</p> }
+      @if (b.fiches.length) {
+        <ul class="facts">
+          @for (f of b.fiches; track f.id) {
+            <li>
+              <span>{{ f.fait }}</span>
+              @if (aConfirmer(b, f)) { <em class="tbc">à confirmer</em> }
+              @if (f.source?.url) {
+                <a [href]="f.source!.url" target="_blank" rel="noopener noreferrer">{{ f.source!.editeur || f.source!.url }}</a>
+              }
+            </li>
+          }
+        </ul>
+      }
+      @if (b.livraison.nouveaux_acteurs?.length) {
+        <p class="note">Nouveaux acteurs repérés : {{ b.livraison.nouveaux_acteurs!.join(', ') }}</p>
+      }
+      @for (w of b.livraison.avertissements ?? []; track w) { <p class="note">{{ w }}</p> }
+    </article>
+  } @empty {
+    <div class="empty card">
+      <strong>Pas encore de bulletin</strong>
+      <p>Après chaque passage de Sam, les faits trouvés, avec leurs sources, apparaissent ici pour chaque agent.</p>
+      <button type="button" class="btn-tertiary" (click)="onglet.set('suivi')">Choisir les sujets suivis</button>
+    </div>
+  }
+}
+
+<!-- Modale : nouveau sujet suivi -->
+@if (formulaire()) {
+  <div class="overlay" (click)="formulaire.set(false)">
+    <form class="modal" role="dialog" aria-modal="true" aria-labelledby="titre-nouveau"
+          (click)="$event.stopPropagation()" (ngSubmit)="creer()">
+      <span class="kicker kicker-v">NOUVEAU SUJET SUIVI</span>
+      <h2 id="titre-nouveau">Que doit surveiller Sam ?</h2>
+      <div class="field">
+        <label for="v-intitule">Sujet</label>
+        <input id="v-intitule" name="intitule" [(ngModel)]="nouveau.intitule" maxlength="300"
+               placeholder="Prix des bûches de Noël chez les pâtissiers de Tunis" required />
+      </div>
+      <div class="two">
+        <div class="field">
+          <label for="v-agent">Pour l’agent</label>
+          <select id="v-agent" name="agent" [(ngModel)]="nouveau.agent">
+            @for (a of agentsAbonnables(); track a.code) {
+              <option [value]="a.code">{{ a.prenom }} · {{ a.titre }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="v-type">Type</label>
+          <select id="v-type" name="type" [(ngModel)]="nouveau.type_sujet">
+            @for (t of types; track t.code) { <option [value]="t.code">{{ t.libelle }}</option> }
+          </select>
+        </div>
+      </div>
+      <div class="two">
+        <div class="field">
+          <label for="v-entites">Acteurs à suivre</label>
+          <input id="v-entites" name="entites" [(ngModel)]="nouveau.entites" placeholder="Pâtisserie Alpha, Maison Beta" />
+          <span class="hint">Séparés par des virgules. Laissez vide pour en découvrir de nouveaux.</span>
+        </div>
+        <div class="field narrow">
+          <label for="v-pays">Pays</label>
+          <input id="v-pays" name="pays" [(ngModel)]="nouveau.pays" maxlength="2" placeholder="TN" autocomplete="country" />
+        </div>
+      </div>
+      @if (erreurFormulaire()) { <p class="hint err" role="alert">{{ erreurFormulaire() }}</p> }
+      <div class="form-actions">
+        <button type="button" class="btn-tertiary" (click)="formulaire.set(false)">Annuler</button>
+        <button type="submit" class="btn btn-primary" [disabled]="envoi()">{{ envoi() ? 'Ajout…' : 'Suivre ce sujet' }}</button>
+      </div>
+    </form>
+  </div>
+}
+
+<!-- Modale : retirer un sujet -->
+@if (aRetirer(); as a) {
+  <div class="overlay" (click)="aRetirer.set(null)">
+    <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="titre-retirer" (click)="$event.stopPropagation()">
+      <span class="kicker" style="color: var(--error)">RETRAIT DU SUIVI</span>
+      <h2 id="titre-retirer">Retirer « {{ a.intitule }} » ?</h2>
+      <p class="body">Sam ne cherchera plus ce sujet pour {{ nomAgent(a.agent) }}. Les bulletins déjà remis restent consultables.</p>
+      <div class="form-actions">
+        <button type="button" class="btn-tertiary" (click)="aRetirer.set(null)">Annuler</button>
+        <button type="button" class="btn btn-danger" (click)="retirer()">Retirer le sujet</button>
+      </div>
+    </div>
+  </div>
+}

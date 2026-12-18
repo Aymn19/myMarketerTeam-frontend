@@ -68,7 +68,7 @@ describe('ConversationPage', () => {
       traitement: { etape: 'mission', progression: { message: 'Tom : cadrage de l’étude', pourcentage: 20 } },
     })]);
     expect(component.thinking()).toBe(true);
-    expect(component.step()).toEqual({ message: 'Tom : cadrage de l’étude', pourcentage: 20 });
+    expect(component.step()).toEqual({ message: 'Tom : cadrage de l’étude', pourcentage: 20, avis: null });
   });
 
   it('attend aussi pendant la rédaction d’un document et la création de la charte', () => {

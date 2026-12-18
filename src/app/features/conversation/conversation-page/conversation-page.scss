@@ -106,6 +106,8 @@
 }
 .thinking-body { flex: 1; display: flex; flex-direction: column; gap: 8px; max-width: 360px; }
 .thinking-text { font: 500 14px/20px var(--f-texte); color: var(--c-ink-muted); }
+.thinking-notice{display:flex;gap:8px;margin:0;padding:10px 12px;border-radius:10px;background:var(--c-surface-tint);font:400 13px/18px var(--f-texte);color:var(--c-ink)}
+.thinking-notice svg{width:16px;height:16px;flex:none;color:var(--c-electrique)}
 .progress { display: block; height: 4px; border-radius: 2px; background: var(--c-surface-tint); overflow: hidden; }
 .progress-fill { display: block; height: 100%; border-radius: 2px; background: var(--c-electrique); transition: width .4s ease; }
 

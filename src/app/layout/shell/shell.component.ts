@@ -25,6 +25,9 @@ export class ShellComponent {
 
   newChatIcon = 'M12 5v14M5 12h14';
 
+  // Longue-vue : la veille de Sam (planning, sujets suivis, bulletins).
+  veilleIcon = 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4M11 8v3l2 2';
+
   settings = [
     { path: 'identite', label: 'Identité de marque',
       icon: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z' },

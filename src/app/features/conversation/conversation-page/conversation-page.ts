@@ -25,6 +25,8 @@ const PHOTOS_MAX = 4;                  // par message
 const VOCAL_MAX_S = 120;               // durée maximale d'un message vocal
 const SUIVI_MS = 2000;                 // relecture des messages tant qu'une réponse est attendue
 const ATTENTE_VOIX_MS = 30000;         // dialogue : sans voix 30 s après la réponse, on reprend l'écoute
+const ATTENTE_LONGUE_MS = 3 * 60 * 1000;
+const AVIS_ATTENTE_LONGUE = 'Ce travail peut prendre encore plusieurs minutes. Vous recevrez un e-mail dès qu’il sera terminé : vous pouvez quitter la page.';
 
 /** Pages que l'équipe peut proposer d'ouvrir (page_id du serveur → route de cette interface). */
 const PAGES: Record<string, string> = {
@@ -147,7 +149,10 @@ export class ConversationPage {
     const m = [...this.messages()].reverse().find(x => this.inProgress(x));
     if (!m) return null;
     const p = m.traitement?.progression ?? (m.traitement?.tache_id ? this.progress()[m.traitement.tache_id] : undefined);
-    return p?.message ? { message: p.message, pourcentage: p.pourcentage ?? null } : null;
+    // Plus de 3 minutes : le travail continue, l'auteur sera prévenu par e-mail à la fin.
+    const avis = m.traitement?.progression?.avis
+      ?? (Date.now() - new Date(m.cree_le).getTime() >= ATTENTE_LONGUE_MS ? AVIS_ATTENTE_LONGUE : null);
+    return p?.message || avis ? { message: p?.message ?? null, pourcentage: p?.pourcentage ?? null, avis } : null;
   });
 
   pieceCount = computed(() => this.messages().reduce((n, m) => n + this.attachments(m).length, 0));

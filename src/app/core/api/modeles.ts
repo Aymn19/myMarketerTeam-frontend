@@ -162,7 +162,8 @@ export interface MessageDiscussion {
     routage?: string;
     limite_offre?: string;
     /** Étape en cours, rédigée par la plateforme : à afficher telle quelle. */
-    progression?: { message: string; pourcentage?: number; etat?: string };
+    /** `avis` : après 3 minutes d'attente, le travail continue et un e-mail suivra. */
+    progression?: { message: string; pourcentage?: number; etat?: string; avis?: string };
   } | null;
   repond_a: string | null;
   cree_le: string;
