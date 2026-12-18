@@ -205,14 +205,9 @@
             <footer class="meta">
               <time>{{ time(m.cree_le) }}</time>
               @if (m.auteur === 'agent' && m.contenu.texte) {
-                @if (playing() === m.id) {
-                  <button type="button" class="btn-link" (click)="togglePause()">{{ playbackPaused() ? 'Reprendre' : 'Pause' }}</button>
-                  <button type="button" class="btn-link" (click)="stopPlayback()">Arrêter</button>
-                } @else {
-                  <button type="button" class="btn-link" [disabled]="requested().has(m.id)" (click)="listen(m)">
-                    {{ requested().has(m.id) ? 'Préparation de la voix…' : 'Écouter' }}
-                  </button>
-                }
+                <app-bouton-lecture
+                  [etat]="playing() === m.id ? (playbackPaused() ? 'pause' : 'lecture') : requested().has(m.id) ? 'preparation' : 'pret'"
+                  (ecouter)="listen(m)" (basculer)="togglePause()" (arreter)="stopPlayback()" />
               }
             </footer>
           </article>
@@ -252,7 +247,7 @@
       <span class="wave" [class.on]="!!recording() || (!!playing() && !playbackPaused())" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       <span class="grow">{{ voiceStatus() }}</span>
       @if (playing()) {
-        <button type="button" class="btn-link" (click)="togglePause()">{{ playbackPaused() ? 'Reprendre' : 'Pause' }}</button>
+        <app-bouton-lecture [etat]="playbackPaused() ? 'pause' : 'lecture'" [arret]="false" (basculer)="togglePause()" />
         <button type="button" class="btn-link" (click)="speakNow()">Interrompre</button>
       } @else if (paused()) {
         <button type="button" class="btn-link" (click)="speakNow()">Parler</button>

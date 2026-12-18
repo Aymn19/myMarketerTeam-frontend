@@ -15,6 +15,7 @@ import { DetailEtude } from './detail-etude';
 import { TexteRiche } from './texte-riche';
 import { ValidationUrgente } from './validation-urgente';
 import { Visionneuse } from './visionneuse';
+import { BoutonLecture } from './bouton-lecture';
 import { VoiceRecorder } from './voice-recorder';
 
 const TAILLE_MAX = 200 * 1024 * 1024;  // limite du serveur (la plus grande famille : vidéo)
@@ -55,7 +56,7 @@ interface Envoi {
 
 @Component({
   selector: 'app-conversation-page',
-  imports: [CarteCharte, DetailEtude, TexteRiche, ValidationUrgente, Visionneuse],
+  imports: [BoutonLecture, CarteCharte, DetailEtude, TexteRiche, ValidationUrgente, Visionneuse],
   templateUrl: './conversation-page.html',
   styleUrl: './conversation-page.scss',
 })
@@ -268,8 +269,10 @@ export class ConversationPage {
       const messages = await this.conv.messages(id);
       if (id !== this.id()) return; // on a changé de conversation entre-temps
       this.messages.set(messages);
-      this.requested.update(s => new Set([...s].filter(mid => !messages.find(m => m.id === mid)?.contenu.lecture)));
+      // File d'abord : une voix demandée et désormais prête part aussitôt en lecture ;
+      // elle sort ensuite des demandes en attente.
       this.feedQueue(messages);
+      this.requested.update(s => new Set([...s].filter(mid => !messages.find(m => m.id === mid)?.contenu.lecture)));
       void this.followTasks(messages);
       if (messages.some(m => m.contenu.carte)) {
         this.charteLogo.set(await this.api.get<CharteLogo>('/charte-logo').catch(() => null));
@@ -872,7 +875,12 @@ export class ConversationPage {
     this.current = { id: item.id, conversation: this.id()! };
     this.player.src = item.url;
     this.player.playbackRate = this.conv.preferences().vitesse_voix || 1;
-    void this.player.play().catch(() => this.next());
+    void this.player.play().catch((e: unknown) => {
+      // Lecture automatique refusée par le navigateur : la voix reste prête, en pause,
+      // et l'icône « Reprendre » la lance. Autre erreur : on passe à la suivante.
+      if (e instanceof DOMException && e.name === 'NotAllowedError') this.playbackPaused.set(true);
+      else this.next();
+    });
   }
 
   /** Écoute finie : l'audio est supprimé sur le serveur (aucune conservation). */

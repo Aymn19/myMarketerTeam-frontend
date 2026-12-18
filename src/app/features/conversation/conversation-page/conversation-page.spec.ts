@@ -1,5 +1,6 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { MessageDiscussion } from '../../../core/api/modeles';
 import { ConversationService } from '../../../core/services/conversation.service';
@@ -96,5 +97,40 @@ describe('ConversationPage', () => {
     await envoi;
     serveur.expectNone('/v1/moi/preferences');
     conv.voiceMode.set(false);
+  });
+
+  it('lance la lecture dès que la voix demandée est prête, avec des icônes', async () => {
+    const lecture = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    const serveur = TestBed.inject(HttpTestingController);
+    fixture.componentRef.setInput('id', 'c1');
+    await fixture.whenStable();
+    const reponse = message({ contenu: { texte: 'Bonjour' } });
+    const repondre = (messages: MessageDiscussion[]) => serveur.match(() => true).forEach(r =>
+      r.request.url.endsWith('/messages') ? r.flush(messages) : r.flush(null, { status: 404, statusText: 'Absent' }));
+    repondre([reponse]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const pied = () => fixture.nativeElement.querySelector('app-bouton-lecture') as HTMLElement;
+    expect(pied().querySelector('[aria-label="Écouter"] svg')).toBeTruthy();
+    expect(pied().textContent?.trim()).toBe('');
+
+    const demande = component.listen(reponse);
+    serveur.expectOne(r => r.url.includes('/messages/m1/lecture')).flush(null);
+    await demande;
+    fixture.detectChanges();
+    expect(pied().querySelector('.attente[aria-label="Préparation de la voix"]')).toBeTruthy();
+
+    // Voix prête : elle part sans nouveau clic, et Pause / Arrêter sont des icônes.
+    const rafraichi = (component as unknown as { refresh(): Promise<void> }).refresh();
+    repondre([message({ contenu: { texte: 'Bonjour', lecture: { url: '/voix/m1.wav' } } as MessageDiscussion['contenu'] })]);
+    await rafraichi;
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component.playing()).toBe('m1');
+    expect(lecture).toHaveBeenCalled();
+    expect(pied().querySelector('[aria-label="Pause"]')).toBeTruthy();
+    expect(pied().querySelector('[aria-label="Arrêter"]')).toBeTruthy();
+    vi.restoreAllMocks();
   });
 });
