@@ -1,0 +1,31 @@
+@use 'charte';
+@use 'carte';
+
+:host { display: block; margin-top: 12px; }
+
+.swatches {
+  list-style: none; padding: 0; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 12px;
+  li { width: 112px; display: flex; flex-direction: column; gap: 4px; font: 400 12px/16px var(--f-texte); }
+  strong { font-weight: 500; }
+  small { color: var(--c-ink-muted); }
+}
+.swatch { display: block; height: 40px; border-radius: 6px; border: 1px solid var(--c-line); }
+.small + .small { margin-top: 4px; }
+
+.logos { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; }
+figure { margin: 0; width: 176px; display: flex; flex-direction: column; gap: 8px; }
+figure img { width: 100%; height: 128px; object-fit: contain; border-radius: 10px; background: var(--c-surface); border: 1px solid var(--c-line); }
+figcaption { font: 500 13px/18px var(--f-texte); }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+
+.correction {
+  display: flex; flex-direction: column; gap: 8px; margin-top: 12px;
+  label { font: 500 13px/18px var(--f-texte); }
+  textarea {
+    padding: 8px 12px; border: 1px solid var(--c-line-strong); border-radius: 10px; resize: vertical;
+    font: 400 16px/24px var(--f-texte); color: var(--c-ink);
+  }
+  button { align-self: flex-start; }
+}
+.alert-error { margin-top: 12px; }

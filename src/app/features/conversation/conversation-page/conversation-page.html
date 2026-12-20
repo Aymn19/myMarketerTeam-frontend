@@ -1,6 +1,19 @@
 @if (hasConversation()) {
   <header class="bar">
-    <h1 class="title">{{ title() }}</h1>
+    <h1 class="title" dir="auto">{{ title() }}</h1>
+    <app-lecture-auto />
+    @if (pieceCount() > 1) {
+      @if (selecting()) {
+        <span class="label">{{ chosen().size }} fichier{{ chosen().size > 1 ? 's' : '' }} choisi{{ chosen().size > 1 ? 's' : '' }}</span>
+        <button type="button" class="btn-link" (click)="chooseAll()">Tout choisir</button>
+        <button type="button" class="btn-link" (click)="leaveSelection()">Annuler</button>
+        <button type="button" class="btn-secondary" [disabled]="!chosen().size || zipping()" (click)="downloadZip()">
+          {{ zipping() ? 'Préparation du ZIP…' : 'Télécharger en ZIP' }}
+        </button>
+      } @else {
+        <button type="button" class="btn-link" (click)="selecting.set(true)">Choisir des fichiers à télécharger</button>
+      }
+    }
   </header>
 
   <div class="messages" #list aria-live="polite">
@@ -10,39 +23,155 @@
       }
       @for (m of messages(); track m.id) {
         @if (m.auteur === 'systeme') {
-          @if (m.contenu.texte) { <p class="sys">{{ m.contenu.texte }}</p> }
+          <div class="sys-block">
+            @if (m.contenu.texte) { <p class="sys" dir="auto">{{ m.contenu.texte }}</p> }
+            @if (m.contenu.activite?.length) {
+              <details class="fold">
+                <summary>{{ activitySummary(m) }}</summary>
+                <ul class="activity">
+                  @for (a of m.contenu.activite!; track $index) {
+                    <li>
+                      <span class="dot" [class]="activityTone(a)" aria-hidden="true"></span>
+                      <div>
+                        <strong>{{ activityLine(a) }}</strong>
+                        @if (a.objectif) { <p class="muted" dir="auto">« {{ a.objectif }} »</p> }
+                        @if (a.motif) { <p class="muted" dir="auto">Refusé par le superviseur : {{ a.motif }}</p> }
+                        @if (a.resultat) { <p class="small" dir="auto">{{ a.resultat }}</p> }
+                      </div>
+                    </li>
+                  }
+                </ul>
+              </details>
+            }
+            @for (n of navigations(m); track $index) {
+              @if (pageAvailable(n)) {
+                <button type="button" class="btn-secondary" (click)="openPage(n)">Ouvrir {{ n.titre }}</button>
+              } @else {
+                <p class="muted">La page « {{ n.titre }} » n’est pas encore disponible dans cette interface.</p>
+              }
+            }
+          </div>
         } @else {
           <article class="msg" [class.user]="m.auteur === 'utilisateur'">
             @if (m.auteur === 'agent') {
-              <div class="who" [style.color]="agentColor(m.agent)">
-                {{ agentName(m.agent) }}@if (agentTitle(m.agent)) {<small> · {{ agentTitle(m.agent) }}</small>}
+              <div class="who">
+                <span class="agent-dot" [style.background]="agentColor(m.agent)" aria-hidden="true"></span>
+                <strong>{{ agentName(m.agent) }}</strong>
+                @if (agentTitle(m.agent)) { <span class="label">{{ agentTitle(m.agent) }}</span> }
+              </div>
+            }
+
+            @if (m.contenu.photos?.length) {
+              <div class="thumbs" [class.sent]="m.auteur === 'utilisateur'">
+                @for (p of m.contenu.photos!; track p.id) {
+                  @if (p.url) {
+                    <button type="button" class="thumb" (click)="viewer.set(p)" [attr.aria-label]="'Agrandir la photo ' + p.nom">
+                      <img [src]="p.url" alt="Photo jointe" loading="lazy">
+                    </button>
+                  }
+                }
               </div>
             }
 
             @if (attachments(m).length) {
               <ul class="files" [class.sent]="m.auteur === 'utilisateur'">
                 @for (f of attachments(m); track f.id) {
-                  <li class="file">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="fileIcon" /></svg>
-                    @if (f.url) {
-                      <a [href]="f.url" target="_blank" rel="noopener" [title]="f.nom">{{ f.nom }}</a>
+                  <li class="file" [class.image]="isImage(f)" [class.chosen]="chosen().has(f.id)">
+                    @if (isImage(f)) {
+                      <button type="button" class="thumb" (click)="viewer.set(f)" [attr.aria-label]="'Agrandir ' + f.nom">
+                        <img [src]="f.url" [alt]="f.nom" loading="lazy">
+                      </button>
                     } @else {
-                      <span>{{ f.nom }}</span>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="fileIcon" /></svg>
+                    }
+                    <span class="file-name" [title]="f.nom">{{ f.nom }}</span>
+                    <small class="pct">{{ size(f.taille) }}</small>
+                    @if (f.url) {
+                      @if (isVideo(f)) {
+                        <button type="button" class="btn-link" (click)="viewer.set(f)">Voir</button>
+                      }
+                      <a class="btn-link" [href]="downloadUrl(f.url)" [attr.download]="f.nom">Télécharger</a>
+                    }
+                    @if (selecting()) {
+                      <label class="choose">
+                        <input type="checkbox" [checked]="chosen().has(f.id)" (change)="toggleChosen(f.id)">
+                        <span class="sr-only">Choisir {{ f.nom }}</span>
+                      </label>
                     }
                   </li>
                 }
               </ul>
             }
-            @for (p of m.contenu.photos ?? []; track p.id) {
-              @if (p.url) { <img class="photo" [src]="p.url" alt="Photo jointe"> }
+
+            @if (text(m); as t) {
+              @if (m.auteur === 'agent') {
+                <app-texte-riche class="rich" [texte]="t" [sources]="m.contenu.sources_web ?? []" />
+              } @else {
+                <p class="text" dir="auto">{{ t }}</p>
+              }
+            }
+            @if (short() && m.contenu.texte_court) {
+              <button type="button" class="btn-link" [attr.aria-expanded]="expanded().has(m.id)" (click)="toggleFull(m.id)">
+                {{ expanded().has(m.id) ? 'Voir la version courte' : 'Voir la réponse complète' }}
+              </button>
+            }
+            @if (m.contenu.refus; as r) { <p class="alert-error" role="alert" dir="auto">{{ r.message }}</p> }
+
+            @if (m.auteur === 'agent' && m.agent === 'images' && m.contenu.pieces?.length && !m.contenu.carte) {
+              <button type="button" class="btn-link" [disabled]="busy() || thinking()" (click)="retouchImage(m)">Retoucher cette image</button>
             }
 
-            @if (m.contenu.texte) { <p>{{ m.contenu.texte }}</p> }
-            @if (m.contenu.refus; as r) { <p class="refus" role="alert">{{ r.message }}</p> }
+            @if (m.contenu.etude_marche; as e) { <app-detail-etude [etude]="e" /> }
+
+            @if (m.contenu.activite?.length) {
+              <details class="fold">
+                <summary>{{ activitySummary(m) }}</summary>
+                <ul class="activity">
+                  @for (a of m.contenu.activite!; track $index) {
+                    <li>
+                      <span class="dot" [class]="activityTone(a)" aria-hidden="true"></span>
+                      <div>
+                        <strong>{{ activityLine(a) }}</strong>
+                        @if (a.objectif) { <p class="muted" dir="auto">« {{ a.objectif }} »</p> }
+                        @if (a.motif) { <p class="muted" dir="auto">Refusé par le superviseur : {{ a.motif }}</p> }
+                        @if (a.resultat) { <p class="small" dir="auto">{{ a.resultat }}</p> }
+                        @if (a.sources.length) { <p class="muted">Sources : {{ a.sources.join(', ') }}</p> }
+                      </div>
+                    </li>
+                  }
+                </ul>
+              </details>
+            }
+
+            @if (m.contenu.couverture; as c) {
+              <details class="fold">
+                <summary>{{ coverageSummary(c) }}</summary>
+                <ul class="plain">
+                  @if (c.requetes?.length) { <li dir="auto">Recherches : {{ c.requetes!.join(' · ') }}</li> }
+                  @for (i of c.inaccessibles ?? []; track $index) { <li><strong>{{ i.domaine }}</strong> : {{ i.raison }}</li> }
+                  @for (x of c.erreurs_moteur ?? []; track $index) { <li>{{ x }}</li> }
+                </ul>
+              </details>
+            }
+
+            @if (m.contenu.sources_web?.length) {
+              <ol class="web-sources" aria-label="Sources sur le web">
+                @for (s of m.contenu.sources_web!; track s.numero) {
+                  <li [attr.value]="s.numero">
+                    @if (webLink(s.url); as url) {
+                      <a [href]="url" target="_blank" rel="noopener noreferrer nofollow" dir="auto">{{ s.titre }}</a>
+                    } @else {
+                      <span dir="auto">{{ s.titre }}</span>
+                    }
+                    <span class="muted"> · {{ domain(s.url) }}</span>
+                  </li>
+                }
+              </ol>
+            }
 
             @if (m.contenu.qcm; as q) {
               <div class="qcm">
-                @if (q.question) { <p class="qcm-q">{{ q.question }}</p> }
+                @if (q.question) { <p class="qcm-q" dir="auto">{{ q.question }}</p> }
                 <div class="chips start">
                   @for (choix of q.choix; track choix) {
                     <button type="button" class="chip" [disabled]="busy() || thinking()" (click)="answer(m, choix)">{{ choix }}</button>
@@ -54,26 +183,56 @@
               </div>
             }
 
+            @if (m.id === activeCard() && charteLogo(); as cl) {
+              <app-carte-charte [etat]="cl" (avance)="onCharte($event)" />
+            }
+
             @if (m.contenu.sources?.length) {
-              <p class="sources">Sources : {{ m.contenu.sources!.join(', ') }}</p>
+              <p class="muted">Sources : {{ m.contenu.sources!.join(', ') }}</p>
+            }
+
+            @for (n of navigations(m); track $index) {
+              @if (pageAvailable(n)) {
+                <button type="button" class="btn-secondary nav" (click)="openPage(n)">Ouvrir {{ n.titre }}</button>
+              } @else {
+                <p class="muted">La page « {{ n.titre }} » n’est pas encore disponible dans cette interface.</p>
+              }
+            }
+
+            @if (m.auteur === 'utilisateur' && m.traitement?.limite_offre) {
+              <p class="muted">{{ agentName(m.traitement!.limite_offre!) }} n’est pas inclus dans votre offre : Léo vous répond.</p>
             }
 
             <footer class="meta">
               <time>{{ time(m.cree_le) }}</time>
               @if (m.auteur === 'agent' && m.contenu.texte) {
-                <button type="button" class="listen" [disabled]="requested().has(m.id)"
-                        (click)="playing() === m.id ? stopPlayback() : listen(m)">
-                  {{ playing() === m.id ? 'Arrêter la lecture' : requested().has(m.id) ? 'Préparation de la voix…' : 'Écouter' }}
-                </button>
+                <app-bouton-lecture
+                  [etat]="playing() === m.id ? (playbackPaused() ? 'pause' : 'lecture') : preparing(m) ? 'preparation' : 'pret'"
+                  (ecouter)="listen(m)" (basculer)="togglePause()" (arreter)="stopPlayback()" />
               }
             </footer>
           </article>
         }
       }
       @if (thinking()) {
-        <div class="msg thinking" role="status">
+        <div class="thinking" role="status">
           <span class="spark live" aria-hidden="true"></span>
-          <span class="thinking-text">L’équipe IA réfléchit…</span>
+          <div class="thinking-body">
+            <span class="thinking-text">{{ step()?.message ?? 'L’équipe IA prépare sa réponse' }}</span>
+            @if (step()?.pourcentage != null) {
+              <span class="progress" role="progressbar" aria-label="Avancement" [attr.aria-valuenow]="step()!.pourcentage" aria-valuemin="0" aria-valuemax="100">
+                <span class="progress-fill" [style.width.%]="step()!.pourcentage"></span>
+              </span>
+            }
+            @if (step()?.avis) {
+              <p class="thinking-notice">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3.5 7l8.5 6 8.5-6M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />
+                </svg>
+                <span>{{ step()!.avis }}</span>
+              </p>
+            }
+          </div>
         </div>
       }
     </div>
@@ -89,38 +248,59 @@
   }
 
   @if (error()) {
-    <p class="refus" role="alert">{{ error() }}</p>
+    <p class="alert-error" role="alert">{{ error() }}</p>
   }
 
   @if (voiceMode()) {
     <div class="voice-bar" role="status">
-      <span class="wave" [class.on]="!!recording() || !!playing()" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="wave" [class.on]="!!recording() || (!!playing() && !playbackPaused())" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       <span class="grow">{{ voiceStatus() }}</span>
       @if (playing()) {
-        <button type="button" class="voice-link" (click)="speakNow()">Interrompre</button>
+        <app-bouton-lecture [etat]="playbackPaused() ? 'pause' : 'lecture'" [arret]="false" (basculer)="togglePause()" />
+        <button type="button" class="btn-link" (click)="speakNow()">Interrompre</button>
       } @else if (paused()) {
-        <button type="button" class="voice-link" (click)="speakNow()">Parler</button>
+        <button type="button" class="btn-link" (click)="speakNow()">Parler</button>
       }
-      <button type="button" class="voice-link" (click)="toggleVoiceMode()">Terminer</button>
+      <button type="button" class="btn-link" (click)="toggleVoiceMode()">Terminer</button>
     </div>
   }
 
   @if (replyTo()) {
     <div class="reply-to">
-      <span class="grow">Votre réponse sera envoyée à la question posée.</span>
-      <button type="button" class="voice-link" (click)="replyTo.set(null)">Annuler</button>
+      <span class="grow">{{ retouch() ? 'Décrivez la retouche voulue : l’image précédente sert de base.' : 'Votre réponse sera envoyée à la question posée.' }}</span>
+      <button type="button" class="btn-link" (click)="cancelReply()">Annuler</button>
     </div>
   }
 
-  <div class="composer" [class.listening]="!!recording()">
+  <div class="composer" [class.listening]="!!recording()" [class.drop]="dragOver()"
+       (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
+    @if (dragOver()) { <p class="drop-zone">Déposez vos fichiers ici</p> }
+
+    @if (photos().length) {
+      <div class="thumbs">
+        @for (p of photos(); track p.id) {
+          <figure class="photo-pending">
+            <img [src]="p.url" alt="Photo jointe">
+            <button type="button" class="file-x" aria-label="Retirer la photo" (click)="removePhoto(p.id)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+            @if (p.basse_resolution) { <figcaption class="badge warn">Basse résolution</figcaption> }
+          </figure>
+        }
+      </div>
+    }
+
     @if (uploads().length) {
       <ul class="files">
         @for (u of uploads(); track u.cle) {
           <li class="file" [class.bad]="u.etat === 'refuse'" [title]="u.message ?? u.nom">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="fileIcon" /></svg>
-            <span>{{ u.nom }}</span>
+            <span class="file-name">{{ u.nom }}</span>
             @if (u.etat === 'envoi') { <small class="pct">{{ u.pourcentage }} %</small> }
-            @if (u.etat === 'refuse') { <small class="pct">refusé</small> }
+            @if (u.etat === 'pret') {
+              <small class="pct">Prêt@if (u.depot?.contenus?.length) { · {{ u.depot!.contenus.length }} fichier{{ u.depot!.contenus.length > 1 ? 's' : '' }} dans l’archive}</small>
+            }
+            @if (u.etat === 'refuse') { <small class="pct">Refusé</small> }
             <button type="button" class="file-x" [attr.aria-label]="'Retirer ' + u.nom" (click)="removeUpload(u)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
@@ -129,14 +309,16 @@
       </ul>
       @for (u of uploads(); track u.cle) {
         @if (u.message) { <p class="upload-msg" [class.bad]="u.etat === 'refuse'">{{ u.nom }} : {{ u.message }}</p> }
+        @if (u.depot?.analyse === 'bi_en_attente') { <p class="upload-msg">{{ u.nom }} : l’analyse des données sera bientôt disponible.</p> }
       }
     }
 
     <textarea
       #box
       rows="1"
+      dir="auto"
       aria-label="Votre message"
-      [placeholder]="recording() ? 'Je vous écoute…' : transcribing() ? 'Transcription en cours…' : uploads().length ? 'Ajoutez un message pour accompagner les fichiers…' : hasConversation() ? 'Répondre à l’équipe IA…' : 'Comment l’équipe IA peut-elle vous aider ?'"
+      [placeholder]="recording() ? 'Je vous écoute…' : transcribing() ? 'Transcription en cours…' : retouch() ? 'Décrivez la retouche…' : uploads().length ? 'Ajoutez un message pour accompagner les fichiers…' : hasConversation() ? 'Répondre à l’équipe IA…' : 'Comment l’équipe IA peut-elle vous aider ?'"
       [value]="draft()"
       (input)="onInput(box)"
       (keydown.enter)="onEnter($event)"></textarea>
@@ -148,6 +330,13 @@
         </svg>
       </button>
       <input #picker type="file" multiple hidden (change)="addFiles(picker)">
+      <button type="button" class="tool" aria-label="Joindre une photo" title="Joindre une photo (4 au plus)"
+              [disabled]="photos().length >= 4" (click)="photoPicker.click()">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.5" /><path d="M21 15l-5-5-9 9" />
+        </svg>
+      </button>
+      <input #photoPicker type="file" accept="image/jpeg,image/png,image/webp" hidden (change)="addPhoto(photoPicker)">
 
       <span class="grow"></span>
 
@@ -162,8 +351,8 @@
         </svg>
       </button>
       <button type="button" class="tool voice" [class.on]="voiceMode()" [attr.aria-pressed]="voiceMode()"
-              [attr.aria-label]="voiceMode() ? 'Désactiver le dialogue vocal' : 'Activer le dialogue vocal'"
-              [title]="voiceMode() ? 'Désactiver le dialogue vocal' : 'Activer le dialogue vocal'"
+              [attr.aria-label]="voiceMode() ? 'Terminer le dialogue vocal' : 'Commencer un dialogue vocal'"
+              [title]="voiceMode() ? 'Terminer le dialogue vocal' : 'Commencer un dialogue vocal'"
               (click)="toggleVoiceMode()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" /></svg>
       </button>
@@ -172,6 +361,11 @@
       </button>
     </div>
   </div>
+
+  @if (limits(); as l) {
+    <p class="disclaimer">Images ce mois-ci : {{ l.creations.limite - l.creations.utilisees }} création{{ l.creations.limite - l.creations.utilisees > 1 ? 's' : '' }}
+      et {{ l.modifications.limite - l.modifications.utilisees }} retouche{{ l.modifications.limite - l.modifications.utilisees > 1 ? 's' : '' }} restantes.</p>
+  }
 
   @if (!hasConversation()) {
     <div class="chips">
@@ -183,3 +377,7 @@
     <p class="disclaimer">L’équipe IA peut se tromper. Vérifiez les informations importantes.</p>
   }
 </div>
+
+@if (viewer(); as v) { <app-visionneuse [piece]="v" (fermer)="viewer.set(null)" /> }
+
+<app-validation-urgente />

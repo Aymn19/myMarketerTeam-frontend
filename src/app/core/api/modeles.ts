@@ -69,6 +69,67 @@ export interface FichierDepose {
   indexation: string | null;
 }
 
+/** Page à ouvrir, écrite par la plateforme (jamais par le modèle). */
+export interface NavigationAgent {
+  page_id: string;
+  titre: string;
+  mode: 'direct' | 'bouton';
+  ancre: string | null;
+  contexte_id: string | null;
+  pour: string | null;
+}
+
+/** Source web citée : l'appel de note [numero] renvoie à cette page. */
+export interface SourceWeb {
+  numero: number;
+  titre: string;
+  url: string;
+}
+
+/** Couverture réelle d'une veille : ce qui a été lu, et ce qui ne l'a pas été. */
+export interface CouvertureVeille {
+  requetes?: string[];
+  sources?: number;
+  pages_lues?: number;
+  inaccessibles?: { domaine: string; raison: string }[];
+  erreurs_moteur?: string[];
+  indisponible?: string;
+}
+
+/** Délégation, consultation, difficulté ou action, sous la réponse. */
+export interface ActiviteAgent {
+  type: 'sous_tache' | 'consultation' | 'difficulte' | 'action';
+  demandeur: string;
+  executant: string | null;
+  capacite: string | null;
+  objectif: string;
+  statut: 'acceptee' | 'refusee' | 'terminee' | 'echec' | 'signalee';
+  motif: string | null;
+  resultat: string | null;
+  sources: string[];
+  navigation?: NavigationAgent;
+}
+
+/** Sortie d'un sous-agent de l'étude de marché (SA1 à SA8). */
+export interface SortieEtude {
+  statut: 'termine' | 'termine_avec_lacunes' | 'bloque' | 'hors_perimetre' | string;
+  resultat: Record<string, unknown> | null;
+  lacunes?: { champ?: string; description: string; impact?: string }[];
+  questions_client?: { question: string; raison?: string; bloquante?: boolean }[];
+}
+
+/** État complet d'une étude de marché, joint à la réponse de Tom. Que des données. */
+export interface EtudeMarche {
+  marche: string;
+  monnaie: string;
+  offre: string;
+  niveau: 'pret' | 'a_diffuser_avec_reserves' | 'a_revoir' | null;
+  arret: string | null;
+  sorties: Record<string, SortieEtude>;
+  questions_client?: { question: string; raison?: string; bloquante?: boolean }[];
+  difficultes?: unknown[];
+}
+
 export interface MessageDiscussion {
   id: string;
   conversation_id: string;
@@ -76,20 +137,33 @@ export interface MessageDiscussion {
   agent: string | null;
   contenu: {
     texte?: string;
+    /** Version courte (mode de dialogue synthétique). */
+    texte_court?: string;
     /** Question à choix proposée par un agent ; la réponse part avec repond_a. */
     qcm?: { question: string; choix: string[]; autre: boolean };
     pieces?: PieceJointe[];
     photos?: PieceJointe[];
     fichiers?: PieceJointe[];
     sources?: string[];
+    sources_web?: SourceWeb[];
+    couverture?: CouvertureVeille;
     lecture?: PieceJointe;
-    refus?: { code: string; message: string };
+    refus?: { code: string; message: string; navigation?: NavigationAgent };
+    activite?: ActiviteAgent[];
+    /** Étape de la création guidée de la charte : ses boutons s'affichent tant que le tour est courant. */
+    carte?: { creation_id: string; tour: number };
+    etude_marche?: EtudeMarche;
   };
   traitement: {
     etape?: string;
     agent?: string;
+    demandeur?: string;
     tache_id?: string;
+    routage?: string;
     limite_offre?: string;
+    /** Étape en cours, rédigée par la plateforme : à afficher telle quelle. */
+    /** `avis` : après 3 minutes d'attente, le travail continue et un e-mail suivra. */
+    progression?: { message: string; pourcentage?: number; etat?: string; avis?: string };
   } | null;
   repond_a: string | null;
   cree_le: string;
@@ -110,6 +184,74 @@ export interface Preferences {
   lecture_auto: boolean;
   vitesse_voix: number;
   langue_voix: Langue;
+  /** Longueur des réponses à l'écran ; la voix lit toujours la réponse complète. */
+  mode_dialogue?: 'standard' | 'synthetique';
+}
+
+/** Photo jointe au prochain message (POST /conversations/{id}/photos). */
+export interface PhotoJointe {
+  id: string;
+  url: string;
+  basse_resolution: boolean;
+}
+
+/** GET /images/limites : créations et retouches d'images du mois. */
+export interface LimitesImages {
+  creations: { utilisees: number; limite: number };
+  modifications: { utilisees: number; limite: number };
+}
+
+/** Création guidée de la charte et du logo. Les gestes permis (`actions`) viennent du serveur. */
+export type ActionCharte =
+  | 'repondre' | 'continuer' | 'choisir_logo' | 'garder_logo' | 'corriger_charte' | 'corriger_logo'
+  | 'deposer_logo' | 'valider' | 'reessayer' | 'ignorer' | 'abandonner' | 'reprendre' | 'produire_pdf';
+
+export interface ContenuCharte {
+  nom_exact: string;
+  couleurs: { role: string; nom: string; hexa: string; usage: string }[];
+  typographies: Record<'titres' | 'texte', { famille: string; graisses: number[]; usage: string }>;
+  ton: { adjectifs: string[]; a_faire: string[]; a_eviter: string[]; exemples: string[] };
+  regles_usage: { couleurs: string[]; typographies: string[]; images: string[] };
+  justification: string;
+  logo: { zone_protection: string; taille_minimale: string; fonds_autorises: string[]; usages_interdits: string[] } | null;
+}
+
+export interface VersionCharte {
+  numero: number;
+  etape: 'v1' | 'finale';
+  statut: 'brouillon' | 'en_revue' | 'validee';
+  contenu: ContenuCharte;
+  url: string | null;
+}
+
+export interface LogoCree {
+  id: string;
+  direction: 'A' | 'B' | 'C' | 'depose';
+  statut: 'propose' | 'retenu' | 'archive';
+  controle: 'en_attente_controle' | 'conforme' | 'faux' | 'non_requis';
+  selectionnable: boolean;
+  url: string;
+}
+
+export interface CreationCharte {
+  id: string;
+  conversation_id: string;
+  etat: string;
+  etape: string;
+  tour: number;
+  logo_id: string | null;
+  revisions_restantes: number;
+  corrections_restantes: number;
+  actions: ActionCharte[];
+  versions: VersionCharte[];
+  logos: LogoCree[];
+}
+
+export interface CharteLogo {
+  possible: boolean;
+  raison: string | null;
+  peut_agir: boolean;
+  creation: CreationCharte | null;
 }
 
 export interface SuiviTache {
@@ -119,7 +261,7 @@ export interface SuiviTache {
 }
 
 /** Étapes de traitement pendant lesquelles une réponse est attendue. */
-export const ETAPES_EN_COURS = ['recu', 'routage', 'agent', 'collaboration', 'mission'];
+export const ETAPES_EN_COURS = ['recu', 'routage', 'agent', 'collaboration', 'mission', 'document', 'charte'];
 
 // ---------- Questionnaire d'accueil (GET /v1/accueil) ----------
 // Repris de l'ancienne interface, branche main : coeur/modeles.ts.

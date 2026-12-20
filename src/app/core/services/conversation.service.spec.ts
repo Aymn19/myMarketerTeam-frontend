@@ -26,20 +26,16 @@ describe('ConversationService', () => {
     expect(groupes[0].items[0].id).toBe('ce-jour');
   });
 
-  it('enregistre le dialogue vocal dans les préférences du serveur', async () => {
-    const fait = service.setVoiceMode(true);
-    const req = serveur.expectOne('/v1/moi/preferences');
-    expect(req.request.method).toBe('PUT');
-    expect(req.request.body.lecture_auto).toBe(true);
-    req.flush(req.request.body);
-    await fait;
+  it('active le dialogue vocal sans toucher aux préférences du serveur', () => {
+    service.setVoiceMode(true);
+    serveur.expectNone('/v1/moi/preferences');
     expect(service.voiceMode()).toBe(true);
+    expect(service.preferences().lecture_auto).toBe(false);
   });
 
-  it('revient en arrière si le serveur refuse la préférence', async () => {
-    const fait = service.setVoiceMode(true).catch(() => 'refus');
-    serveur.expectOne('/v1/moi/preferences').flush(null, { status: 500, statusText: 'Erreur' });
-    expect(await fait).toBe('refus');
+  it('coupe le dialogue vocal à la déconnexion', () => {
+    service.setVoiceMode(true);
+    service.reset();
     expect(service.voiceMode()).toBe(false);
   });
 

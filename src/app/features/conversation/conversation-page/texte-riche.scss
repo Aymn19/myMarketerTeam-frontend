@@ -1,0 +1,43 @@
+@use 'charte';
+
+// Réponse mise en forme : lecture confortable, hiérarchie nette, pas de décor.
+:host { display: block; font: 400 16px/24px var(--f-texte); color: var(--c-ink); overflow-wrap: anywhere; }
+:host > * + * { margin-top: 12px; }
+
+.t1, .t2, .t3 { font-family: var(--f-titre); font-weight: 600; color: var(--c-ink); }
+.t1 { font-size: 18px; line-height: 26px; }
+.t2 { font-size: 16px; line-height: 24px; }
+.t3 { font-size: 15px; line-height: 22px; color: var(--c-violet-texte); }
+:host > .t1:not(:first-child), :host > .t2:not(:first-child), :host > .t3:not(:first-child) { margin-top: 20px; }
+:host > .t1 + *, :host > .t2 + *, :host > .t3 + * { margin-top: 4px; }
+
+strong { font-weight: 600; }
+em { font-style: italic; }
+a { color: var(--c-lien); text-decoration: none; &:hover { text-decoration: underline; } &.b { font-weight: 600; } }
+sup { line-height: 0; }
+.note {
+  display: inline-block; min-width: 16px; padding: 0 4px; margin-left: 2px; border-radius: 6px;
+  background: var(--c-surface-tint); color: var(--c-violet-texte); font: 500 11px/16px var(--f-texte); text-align: center;
+  &:hover { text-decoration: none; background: var(--c-line); }
+}
+code { padding: 1px 6px; border-radius: 6px; background: var(--c-surface-tint); font: 400 14px/20px ui-monospace, SFMono-Regular, Menlo, monospace; }
+pre {
+  padding: 12px 16px; border-radius: 10px; background: var(--c-surface); border: 1px solid var(--c-line); overflow-x: auto;
+  code { padding: 0; background: none; }
+}
+
+ul, ol { padding-left: 24px; display: flex; flex-direction: column; gap: 4px; }
+ul ul { margin-top: 4px; }
+ul > li::marker { color: var(--c-violet); }
+ol > li::marker { color: var(--c-violet-texte); font-weight: 600; font-variant-numeric: tabular-nums; }
+li { padding-left: 4px; }
+
+blockquote { padding: 4px 0 4px 16px; border-left: 2px solid var(--c-line-strong); color: var(--c-ink-muted); }
+
+hr { border: 0; border-top: 1px solid var(--c-line); margin: 20px 0; }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--c-line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font: 400 14px/20px var(--f-texte); font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--c-line); }
+tbody tr:last-child td { border-bottom: 0; }
+thead th { background: var(--c-surface); font: 500 13px/18px var(--f-texte); color: var(--c-ink-muted); }
