@@ -1,5 +1,6 @@
 import { Routes, UrlMatcher, UrlSegment } from '@angular/router';
 import { authGuard, guestGuard } from './core/guards/auth.guard';
+import { organisationAbsente, organisationRequise, questionnaireRequis } from './core/api/session';
 import { AuthLayoutComponent } from './features/auth/auth-layout/auth-layout.component';
 import { ShellComponent } from './layout/shell/shell.component';
 
@@ -43,14 +44,37 @@ export const routes: Routes = [
         loadComponent: () => import('./features/auth/forgot/forgot.component').then(m => m.ForgotComponent) },
     ]
   },
+  // Liens reçus par e-mail (adresses écrites par le serveur, MMT_URL_PUBLIQUE + chemin) :
+  // ouverts connecté ou non, d'où l'absence de garde. Un parent par chemin, jamais un
+  // parent à chemin vide : il capterait aussi « / » et afficherait un cadre vide.
+  { path: 'confirmer-email', component: AuthLayoutComponent, children: [
+      { path: '', title: 'Confirmation', data: { mode: 'inscription' },
+        loadComponent: () => import('./features/auth/lien/lien.component').then(m => m.LienComponent) },
+  ] },
+  { path: 'confirmer-nouvel-email', component: AuthLayoutComponent, children: [
+      { path: '', title: 'Confirmation', data: { mode: 'changement' },
+        loadComponent: () => import('./features/auth/lien/lien.component').then(m => m.LienComponent) },
+  ] },
+  { path: 'reinitialiser-mot-de-passe', component: AuthLayoutComponent, children: [
+      { path: '', title: 'Nouveau mot de passe',
+        loadComponent: () => import('./features/auth/reset/reset.component').then(m => m.ResetComponent) },
+  ] },
+  { path: 'activer-compte', component: AuthLayoutComponent, children: [
+      { path: '', title: 'Activer votre compte',
+        loadComponent: () => import('./features/auth/activation/activation.component').then(m => m.ActivationComponent) },
+  ] },
+  { path: 'organisation', title: 'Votre organisation', canActivate: [authGuard, organisationAbsente],
+    loadComponent: () => import('./features/organisation/organisation-page.component').then(m => m.OrganisationPageComponent) },
   {
     path: '',
     component: ShellComponent,
-    canActivate: [authGuard],
+    canActivate: [authGuard, organisationRequise],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'conversation' },
-      { matcher: conversationMatcher, title: 'Conversation',
+      { matcher: conversationMatcher, title: 'Conversation', canActivate: [questionnaireRequis],
         loadComponent: () => import('./features/conversation/conversation-page/conversation-page').then(m => m.ConversationPage) },
+      { path: 'questionnaire', title: 'Questionnaire d’accueil',
+        loadComponent: () => import('./features/questionnaire/questionnaire-page.component').then(m => m.QuestionnairePageComponent) },
       { path: 'identite', title: 'Identité de marque',
         loadComponent: () => import('./features/identite/identite-page/identite-page.component').then(m => m.IdentitePageComponent) },
       { path: 'collaborateurs', title: 'Collaborateurs',

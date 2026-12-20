@@ -1,0 +1,208 @@
+<main class="org-page">
+  <header class="org-head">
+    <span class="auth-brand">myMarketerTeam</span>
+    <h1>Bienvenue{{ prenom ? ', ' + prenom : '' }} : présentez votre organisation</h1>
+    <p class="subtitle">Dernière étape de l’inscription. Ces informations guident votre équipe d’agents ;
+      vous pourrez les modifier ensuite dans « Identité de marque ». Les champs marqués * sont obligatoires.</p>
+  </header>
+
+  @if (preparation()) {
+    <section class="card" role="status">
+      <h2>Votre environnement premium se prépare</h2>
+      <p class="lead">Nous créons l’environnement isolé et dédié de votre entreprise. Cela prend en général
+        moins d’une minute ; cette page continue toute seule.</p>
+    </section>
+  } @else {
+  <form class="stack" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+
+    <section class="card">
+      <h2>Organisation</h2>
+      <div class="two">
+        <div class="field">
+          <label for="o-nom">Nom de l’organisation *</label>
+          <input id="o-nom" formControlName="nom" autocomplete="organization" [class.invalid]="bad('nom')">
+          <p class="hint err">{{ bad('nom') ? 'Ce champ est obligatoire.' : '' }}</p>
+        </div>
+        <div class="field">
+          <label for="o-raison">Raison sociale *</label>
+          <input id="o-raison" formControlName="raison_sociale" [class.invalid]="bad('raison_sociale')">
+          <p class="hint" [class.err]="bad('raison_sociale')">{{ bad('raison_sociale') ? 'Ce champ est obligatoire.' : 'Nom légal de l’entreprise.' }}</p>
+        </div>
+      </div>
+      <div class="two">
+        <div class="field">
+          <label for="o-secteur">Secteur d’activité *</label>
+          <input id="o-secteur" formControlName="secteur" list="o-secteurs" [class.invalid]="bad('secteur')">
+          <datalist id="o-secteurs">
+            @for (s of secteurs; track s) { <option [value]="s"></option> }
+          </datalist>
+          <p class="hint" [class.err]="bad('secteur')">{{ bad('secteur') ? 'Ce champ est obligatoire.' : 'Choisissez dans la liste ou écrivez le vôtre.' }}</p>
+        </div>
+        <div class="field">
+          <label for="o-taille">Taille de l’entreprise</label>
+          <select id="o-taille" class="select" formControlName="taille">
+            <option value="">Non précisée</option>
+            @for (t of tailles; track t) { <option [value]="t">{{ t }}</option> }
+          </select>
+          <p class="hint"></p>
+        </div>
+      </div>
+      <div class="field">
+        <label for="o-matricule">Matricule</label>
+        <input id="o-matricule" formControlName="matricule">
+        <p class="hint">Matricule fiscal ou numéro d’immatriculation.</p>
+      </div>
+      <div class="field">
+        <label for="o-desc">Description *</label>
+        <textarea id="o-desc" rows="3" formControlName="description" [class.invalid]="bad('description')"
+          placeholder="Ce que fait votre organisation, pour qui, et ce qui la distingue."></textarea>
+        <p class="hint err">{{ bad('description') ? 'Ce champ est obligatoire.' : '' }}</p>
+      </div>
+      <div class="two">
+        <div class="field">
+          <label for="o-fuseau">Fuseau horaire *</label>
+          <!-- translate="no" : la traduction du navigateur ne doit pas changer l'identifiant envoyé. -->
+          <select id="o-fuseau" class="select" formControlName="fuseau_horaire" translate="no">
+            @for (f of fuseaux; track f.code) { <option [value]="f.code">{{ f.nom }}</option> }
+          </select>
+          <p class="hint">Proposé d’après le pays.</p>
+        </div>
+        <div class="field">
+          <label for="o-devise">Devise *</label>
+          <select id="o-devise" class="select" formControlName="devise" translate="no">
+            @for (d of devises; track d) { <option [value]="d">{{ d }}</option> }
+          </select>
+          <p class="hint">Proposée d’après le pays.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Coordonnées</h2>
+      <div class="field">
+        <label for="c-adresse">Adresse *</label>
+        <input id="c-adresse" formControlName="adresse" autocomplete="address-line1" [class.invalid]="bad('adresse')">
+        <p class="hint err">{{ bad('adresse') ? 'Ce champ est obligatoire.' : '' }}</p>
+      </div>
+      <div class="field">
+        <label for="c-compl">Complément d’adresse</label>
+        <input id="c-compl" formControlName="complement_adresse" autocomplete="address-line2">
+        <p class="hint"></p>
+      </div>
+      <div class="two">
+        <div class="field">
+          <label for="c-cp">Code postal</label>
+          <input id="c-cp" formControlName="code_postal" autocomplete="postal-code">
+          <p class="hint"></p>
+        </div>
+        <div class="field">
+          <label for="c-ville">Ville *</label>
+          <input id="c-ville" formControlName="ville" autocomplete="address-level2" [class.invalid]="bad('ville')">
+          <p class="hint err">{{ bad('ville') ? 'Ce champ est obligatoire.' : '' }}</p>
+        </div>
+        <div class="field">
+          <label for="c-pays">Pays *</label>
+          <select id="c-pays" class="select" formControlName="pays">
+            @for (p of pays; track p.code) { <option [value]="p.code">{{ p.nom }}</option> }
+          </select>
+          <p class="hint"></p>
+        </div>
+      </div>
+      <div class="two">
+        <div class="field">
+          <label for="c-tel">Téléphone *</label>
+          <input id="c-tel" type="tel" formControlName="telephone" autocomplete="tel" [class.invalid]="bad('telephone')">
+          <p class="hint err">{{ bad('telephone') ? 'Saisissez un numéro valide (chiffres, espaces, + au début).' : '' }}</p>
+        </div>
+        <div class="field">
+          <label for="c-email">E-mail de contact *</label>
+          <input id="c-email" type="email" formControlName="email" autocomplete="email" [class.invalid]="bad('email')">
+          <p class="hint err">{{ bad('email') ? 'Saisissez une adresse e-mail valide.' : '' }}</p>
+        </div>
+      </div>
+      <div class="field">
+        <label for="c-site">Site web</label>
+        <input id="c-site" type="url" formControlName="site_web" placeholder="https://" [class.invalid]="bad('site_web')">
+        <p class="hint err">{{ bad('site_web') ? 'Adresse complète, commençant par https://' : '' }}</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Réseaux sociaux</h2>
+      <div class="two">
+        <div class="field">
+          <label for="r-fb">Page Facebook</label>
+          <input id="r-fb" type="url" formControlName="page_facebook" placeholder="https://facebook.com/…" [class.invalid]="bad('page_facebook')">
+          <p class="hint err">{{ bad('page_facebook') ? 'Adresse complète, commençant par https://' : '' }}</p>
+        </div>
+        <div class="field">
+          <label for="r-li">LinkedIn</label>
+          <input id="r-li" type="url" formControlName="linkedin" placeholder="https://linkedin.com/company/…" [class.invalid]="bad('linkedin')">
+          <p class="hint err">{{ bad('linkedin') ? 'Adresse complète, commençant par https://' : '' }}</p>
+        </div>
+        <div class="field">
+          <label for="r-ig">Instagram</label>
+          <input id="r-ig" type="url" formControlName="instagram" placeholder="https://instagram.com/…" [class.invalid]="bad('instagram')">
+          <p class="hint err">{{ bad('instagram') ? 'Adresse complète, commençant par https://' : '' }}</p>
+        </div>
+      </div>
+      <div formArrayName="autres_reseaux" class="stack-sm">
+        @for (r of autresReseaux.controls; track r; let i = $index) {
+          <div class="two reseau" [formGroupName]="i">
+            <div class="field">
+              <label [for]="'r-nom-' + i">Réseau *</label>
+              <input [id]="'r-nom-' + i" formControlName="nom" placeholder="TikTok, YouTube…" [class.invalid]="badReseau(i, 'nom')">
+              <p class="hint err">{{ badReseau(i, 'nom') ? 'Ce champ est obligatoire.' : '' }}</p>
+            </div>
+            <div class="field">
+              <label [for]="'r-url-' + i">Lien *</label>
+              <input [id]="'r-url-' + i" type="url" formControlName="url" placeholder="https://" [class.invalid]="badReseau(i, 'url')">
+              <p class="hint err">{{ badReseau(i, 'url') ? 'Adresse complète, commençant par https://' : '' }}</p>
+            </div>
+            <button type="button" class="btn-tertiary danger" (click)="retirerReseau(i)">Retirer</button>
+          </div>
+        }
+      </div>
+      @if (autresReseaux.length < 10) {
+        <button type="button" class="btn-tertiary" style="align-self:flex-start" (click)="ajouterReseau()">+ Ajouter un autre réseau</button>
+      }
+    </section>
+
+    <section class="card">
+      <h2>Identité de marque <small class="lead">(facultatif)</small></h2>
+      <div class="field">
+        <label for="i-vision">Vision</label>
+        <textarea id="i-vision" rows="2" formControlName="vision"></textarea>
+      </div>
+      <div class="field">
+        <label for="i-valeurs">Valeurs</label>
+        <textarea id="i-valeurs" rows="2" formControlName="valeurs"></textarea>
+      </div>
+      <div class="field">
+        <label for="i-objectifs">Objectifs</label>
+        <textarea id="i-objectifs" rows="2" formControlName="objectifs"></textarea>
+      </div>
+      <div class="field">
+        <label for="i-mots">Mots interdits</label>
+        <textarea id="i-mots" rows="2" formControlName="mots_interdits" placeholder="Un par ligne ou séparés par des virgules"></textarea>
+        <p class="hint">Une publication qui contient l’un de ces mots est bloquée par le contrôle d’image de marque.</p>
+      </div>
+    </section>
+
+    @if (error()) {
+      <div class="auth-err" role="alert">
+        {{ error() }}
+        @if (champsServeur().length) {
+          <ul>
+            @for (c of champsServeur(); track c.champ) { <li><b>{{ c.champ }}</b> : {{ c.message }}</li> }
+          </ul>
+        }
+      </div>
+    }
+
+    <div class="actions">
+      <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ busy() ? 'Enregistrement…' : 'Enregistrer mon organisation' }}</button>
+    </div>
+  </form>
+  }
+</main>

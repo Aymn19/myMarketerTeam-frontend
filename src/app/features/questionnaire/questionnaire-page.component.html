@@ -1,0 +1,299 @@
+<div class="page stack">
+  <header>
+    <h1>Questionnaire d’accueil</h1>
+    <p class="subtitle">Présentez votre activité à votre équipe d’agents : elle s’en sert pour tout son travail.
+      Vos réponses sont enregistrées à chaque étape.</p>
+  </header>
+
+  @if (etat(); as e) {
+    <div class="progress" role="progressbar" [attr.aria-valuenow]="progression()" aria-valuemin="0" aria-valuemax="100">
+      <span [style.width.%]="progression()"></span>
+    </div>
+
+    @if (!modifiable()) {
+      <div class="note">Seul l’administrateur de l’entreprise répond au questionnaire d’accueil.</div>
+    }
+
+    <!-- 1. Certification -->
+    @if (e.etat === 'certification') {
+      <section class="card">
+        <h2>Avant de commencer</h2>
+        @if (e.avertissement) { <p class="lead">{{ e.avertissement }}</p> }
+        <label class="check">
+          <input type="checkbox" [(ngModel)]="certifie" name="certifie" [disabled]="!modifiable()">
+          <span>{{ e.certification.texte }}</span>
+        </label>
+        <button type="button" class="btn btn-primary" (click)="commencer(e)" [disabled]="!certifie || busy() || !modifiable()">Commencer</button>
+      </section>
+    } @else {
+
+      @if (!e.certification.certifiee && e.etat !== 'valide') {
+        <section class="card warn">
+          <p>Le texte de la certification a changé. Cochez de nouveau la case pour continuer.</p>
+          <label class="check">
+            <input type="checkbox" [(ngModel)]="certifie" name="recertifie">
+            <span>{{ e.certification.texte }}</span>
+          </label>
+          <button type="button" class="btn btn-primary" (click)="commencer(e)" [disabled]="!certifie || busy()">Confirmer</button>
+        </section>
+      }
+
+      <!-- Ce que la plateforme sait déjà -->
+      @if (e.connu.length && e.etat !== 'valide') {
+        <details class="card" [open]="e.etat === 'questions_statiques'">
+          <summary><b>Ce que nous savons déjà</b> ({{ e.connu.length }})</summary>
+          <ul class="connu">
+            @for (c of e.connu; track c.cle) {
+              <li>
+                <span class="lib">{{ c.libelle }}</span>
+                @if (enEdition() === c.cle) {
+                  <input class="edit" [(ngModel)]="valeurEditee" [name]="'connu-' + c.cle" [attr.aria-label]="c.libelle">
+                  <button type="button" class="btn-tertiary" (click)="corrigerConnu(c.cle)" [disabled]="!valeurEditee.trim() || busy()">Enregistrer</button>
+                  <button type="button" class="btn-tertiary" (click)="enEdition.set(null)">Annuler</button>
+                } @else {
+                  <span class="val">{{ c.texte }}</span>
+                  <small class="src">{{ c.source === 'inscription' ? 'inscription' : 'questionnaire' }}</small>
+                  @if (modifiable() && corrigeable(c.cle)) {
+                    <button type="button" class="btn-tertiary" (click)="editer(c.cle, c.texte)">Modifier</button>
+                  }
+                }
+              </li>
+            }
+          </ul>
+        </details>
+      }
+
+      @if (e.etat === 'suspendu') {
+        <section class="card warn">
+          <p>L’accueil est suspendu : une information indispensable reste floue après trois essais.
+            Prenez le temps de la préparer, puis reprenez : rien n’est perdu.</p>
+          <button type="button" class="btn btn-primary" (click)="reprendre()" [disabled]="busy() || !modifiable()">Reprendre l’accueil</button>
+        </section>
+      }
+
+      @if (e.coherence; as c) {
+        <section class="card warn">
+          <p>{{ c.message }}</p>
+          <div class="row">
+            <button type="button" class="btn btn-primary" (click)="confirmerTypes(true)" [disabled]="busy()">Ajouter « {{ libelleType(e, c.type_suggere) }} »</button>
+            <button type="button" class="btn btn-secondary" (click)="confirmerTypes(false)" [disabled]="busy()">Garder mes choix</button>
+          </div>
+        </section>
+      }
+
+      <!-- 2. Question en cours, posée par l'agent -->
+      @if (e.etat !== 'suspendu' && e.question; as q) {
+        <section class="card question" [style.border-left-color]="e.intervenant.couleur">
+          <div class="agent">
+            <span class="avatar" [style.background]="e.intervenant.couleur">{{ e.intervenant.prenom[0] }}</span>
+            <span><b>{{ e.intervenant.prenom }}</b> · {{ e.intervenant.titre }}</span>
+          </div>
+
+          @if (q.statut === 'jugement') {
+            <p class="lead" role="status">{{ e.intervenant.prenom }} lit votre réponse…</p>
+          } @else {
+            <h2>{{ q.relance?.reformulation || q.intitule }}@if (q.bloquante) {<span class="req" title="Indispensable"> *</span>}</h2>
+            @if (q.relance; as r) {
+              <div class="relance">
+                @if (r.manque) { <p>Il manque : {{ r.manque }}</p> }
+                @if (r.exemple) { <p>Exemple : <em>{{ r.exemple }}</em></p> }
+                <small>Essai {{ r.tentative }} sur 3</small>
+              </div>
+            }
+            @if (q.aide && !q.relance) { <p class="hint">{{ q.aide }}</p> }
+
+            @if (modifiable()) {
+              @switch (q.type_reponse) {
+                @case ('types') {
+                  <div class="types">
+                    @for (t of e.types_disponibles; track t.code) {
+                      <label class="check">
+                        <input type="checkbox" [checked]="typesCoches().includes(t.code)" (change)="basculerType(t.code)">
+                        <span><b>{{ t.libelle }}</b> <small class="hint">({{ t.exemples }})</small></span>
+                      </label>
+                    }
+                  </div>
+                  @if (typesCoches().length) {
+                    <p class="lead">Type principal :</p>
+                    <div class="chips">
+                      @for (code of typesCoches(); track code) {
+                        <button type="button" class="chip" [class.on]="principal === code" [attr.aria-pressed]="principal === code" (click)="principal = code">{{ libelleType(e, code) }}</button>
+                      }
+                    </div>
+                  }
+                  <button type="button" class="btn btn-primary" (click)="envoyer(q, { types: typesCoches(), principal })" [disabled]="!typesCoches().length || !principal || busy()">Envoyer</button>
+                }
+                @case ('local') {
+                  <div class="row">
+                    <button type="button" class="btn btn-primary" (click)="envoyer(q, 'Oui')" [disabled]="busy()">Oui</button>
+                    <button type="button" class="btn btn-secondary" (click)="envoyer(q, 'Non')" [disabled]="busy()">Non</button>
+                  </div>
+                }
+                @case ('catalogue') {
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th>Nom *</th><th>Catégorie</th><th>Prix</th><th>Unité ou durée</th><th></th></tr></thead>
+                      <tbody>
+                        @for (a of lignes(); track $index; let i = $index) {
+                          <tr>
+                            <td><input [(ngModel)]="a.nom" [name]="'nom-' + i" aria-label="Nom"></td>
+                            <td><input [(ngModel)]="a.categorie" [name]="'cat-' + i" aria-label="Catégorie"></td>
+                            <td><input [(ngModel)]="a.prix" [name]="'prix-' + i" inputmode="decimal" aria-label="Prix"></td>
+                            <td><input [(ngModel)]="a.unite" [name]="'unite-' + i" aria-label="Unité ou durée"></td>
+                            <td><button type="button" class="btn-tertiary danger" (click)="retirerLigne(i)">Retirer</button></td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="row">
+                    <button type="button" class="btn-tertiary" (click)="ajouterLigne(e)">+ Ajouter une ligne</button>
+                    <button type="button" class="btn btn-primary" (click)="envoyerCatalogue(q)" [disabled]="!lignesValides() || busy()">Enregistrer la liste</button>
+                  </div>
+                }
+                @case ('choix') {
+                  <div class="chips">
+                    @for (c of choixDe(q); track c) {
+                      <button type="button" class="chip" (click)="envoyer(q, c)" [disabled]="busy()">{{ c }}</button>
+                    }
+                  </div>
+                  <div class="field">
+                    <label for="q-autre">Autre</label>
+                    <input id="q-autre" [(ngModel)]="texte" name="autre">
+                  </div>
+                  <button type="button" class="btn btn-primary" (click)="envoyer(q, texte)" [disabled]="!texte.trim() || busy()">Envoyer</button>
+                }
+                @default {
+                  @if (choixDe(q).length) {
+                    <div class="chips">
+                      @for (c of choixDe(q); track c) {
+                        <button type="button" class="chip" (click)="envoyer(q, c)" [disabled]="busy()">{{ c }}</button>
+                      }
+                    </div>
+                    <p class="hint">Ou écrivez votre réponse :</p>
+                  }
+                  <div class="field">
+                    <textarea [(ngModel)]="texte" name="texte" rows="3" aria-label="Votre réponse"
+                      [placeholder]="q.relance?.exemple || q.aide || 'Votre réponse'"></textarea>
+                  </div>
+                  <button type="button" class="btn btn-primary" (click)="envoyer(q, texte)" [disabled]="!texte.trim() || busy()">{{ busy() ? 'Envoi…' : 'Envoyer' }}</button>
+                }
+              }
+              @if (q.je_ne_sais_pas) {
+                <button type="button" class="btn-tertiary" style="align-self:flex-start" (click)="jeNeSaisPas(q)" [disabled]="busy()">Je ne sais pas</button>
+              }
+            }
+          }
+        </section>
+      } @else if (e.en_attente_modele && e.etat !== 'synthese') {
+        <section class="card"><p class="lead" role="status">{{ e.intervenant.prenom }} prépare les questions adaptées à votre activité…</p></section>
+      }
+
+      <!-- 3. Photos de l'activité -->
+      @if (e.etat === 'images' || (e.etat === 'synthese' && e.images.length)) {
+        <section class="card">
+          <h2>Photos de votre activité</h2>
+          <p class="lead">Le système vérifie que chaque photo correspond à votre activité ; il ne vérifie pas son authenticité : vous en répondez.</p>
+          @for (x of exigences(e); track x.code) {
+            <h3>{{ x.code === 'produit' ? 'Vos produits' : 'Votre local (façade ou intérieur)' }}</h3>
+            <p class="hint">
+              {{ x.bilan.retenues }} retenue(s), {{ x.bilan.en_attente }} en attente
+              @if (x.bilan.manquantes) { · <b class="err">{{ x.bilan.manquantes }} manquante(s)</b> }
+            </p>
+            @if (modifiable()) {
+              <label class="upload">
+                <span>Ajouter une photo (JPEG, PNG ou WEBP ; 800 × 600 pixels au moins)</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" (change)="deposer(x.code, $event)" [disabled]="busy()">
+              </label>
+            }
+            <div class="photos">
+              @for (i of imagesDe(e, x.code); track i.id) {
+                <figure>
+                  <img [src]="i.url" [alt]="i.ce_que_montre || 'Photo envoyée'">
+                  <figcaption>
+                    <b [class]="i.resultat">{{ resultat(i.resultat) }}</b>
+                    @if (i.motif) { <div>{{ i.motif }}</div> }
+                    @if (i.resultat === 'douteuse' && modifiable()) {
+                      <button type="button" class="btn-tertiary" (click)="confirmerImage(i)" [disabled]="busy()">Elle concerne bien mon activité</button>
+                    }
+                    @if (modifiable() && i.resultat !== 'acceptee' && i.resultat !== 'confirmee') {
+                      <button type="button" class="btn-tertiary danger" (click)="retirerImage(i)">Retirer</button>
+                    }
+                  </figcaption>
+                </figure>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      <!-- 4. Résumé à valider -->
+      @if (e.etat === 'synthese' && !e.corrections.length) {
+        <section class="card">
+          <h2>Votre résumé</h2>
+          @if (e.resume; as r) {
+            <div class="resume">{{ r.texte }}</div>
+            <h3>Points à vérifier</h3>
+            <p class="hint">Cochez ce qui est à corriger.</p>
+            <ul class="points">
+              @for (q of e.questions; track q.cle) {
+                <li><label class="check">
+                  <input type="checkbox" [checked]="aCorriger().includes(q.cle)" (change)="basculerCorrection(q.cle)">
+                  <span>{{ q.intitule }}
+                    @if (q.statut === 'incomplete') { <b class="err">incomplet</b> }
+                    @if (q.statut === 'inconnue') { <i class="hint">inconnu</i> }
+                  </span>
+                </label></li>
+              }
+              @for (c of e.connu; track c.cle) {
+                @if (!dejaQuestion(e, c.cle)) {
+                  <li><label class="check">
+                    <input type="checkbox" [checked]="aCorriger().includes(c.cle)" (change)="basculerCorrection(c.cle)">
+                    <span>{{ c.libelle }} : {{ c.texte }}</span>
+                  </label></li>
+                }
+              }
+            </ul>
+            <div class="field">
+              <label for="q-corr">Autre chose à corriger</label>
+              <textarea id="q-corr" [(ngModel)]="texteCorrection" name="correction" rows="2"></textarea>
+            </div>
+            @if (e.raisons_blocage.length) {
+              <div class="auth-err" role="alert">Validation impossible pour l’instant :
+                <ul>@for (r of e.raisons_blocage; track r) { <li>{{ r }}</li> }</ul>
+              </div>
+            }
+            @if (modifiable()) {
+              <div class="row">
+                <button type="button" class="btn btn-primary" (click)="valider()" [disabled]="e.raisons_blocage.length > 0 || busy()">Valider le résumé</button>
+                <button type="button" class="btn btn-secondary" (click)="corriger()" [disabled]="(!aCorriger().length && !texteCorrection.trim()) || busy()">Corriger dans une conversation</button>
+              </div>
+            }
+          } @else {
+            <p class="lead" role="status">{{ e.intervenant.prenom }} rédige votre résumé…</p>
+          }
+        </section>
+      }
+
+      @if (e.etat === 'synthese' && e.corrections.length) {
+        <section class="card">
+          <p>{{ e.intervenant.prenom }} reprend dans une conversation les points que vous avez choisis.</p>
+          <a class="btn btn-primary link-btn" routerLink="/conversation">Ouvrir la conversation</a>
+        </section>
+      }
+
+      @if (e.valide) {
+        <div class="auth-ok" role="status">
+          Résumé validé : votre équipe connaît maintenant votre entreprise.
+          <a routerLink="/conversation">Discuter avec l’équipe</a>
+        </div>
+      }
+    }
+  } @else if (!error()) {
+    <p class="lead" role="status">Chargement…</p>
+  }
+
+  @if (error()) {
+    <div class="auth-err" role="alert">{{ error() }}</div>
+  }
+</div>

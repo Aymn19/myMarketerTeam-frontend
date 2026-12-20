@@ -2,7 +2,6 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { lireErreur } from '../../../core/api/api';
-import { interfaceComplete } from '../../../core/api/interface-complete';
 import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
@@ -36,12 +35,8 @@ export class LoginComponent {
     this.busy.set(true);
     try {
       const profil = await this.auth.login(email, password);
-      if (profil && !profil.organisation_id) {
-        // Étape 2 de l'inscription (création de l'entreprise) : pas encore reprise ici.
-        location.href = interfaceComplete('/entreprise');
-        return;
-      }
-      await this.router.navigateByUrl('/conversation');
+      // Première connexion de l'administrateur : étape 2 de l'inscription (son organisation).
+      await this.router.navigateByUrl(profil && !profil.organisation_id ? '/organisation' : '/conversation');
     } catch (e) {
       this.error.set(lireErreur(e).message);
     } finally {

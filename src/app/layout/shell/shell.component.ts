@@ -26,6 +26,8 @@ export class ShellComponent {
   newChatIcon = 'M12 5v14M5 12h14';
 
   settings = [
+    { path: 'questionnaire', label: 'Questionnaire d’accueil',
+      icon: 'M9 4h6M8 4H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 12l2.5 2.5L16 9' },
     { path: 'identite', label: 'Identité de marque',
       icon: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z' },
     { path: 'collaborateurs', label: 'Collaborateurs',

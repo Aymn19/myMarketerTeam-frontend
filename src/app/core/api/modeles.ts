@@ -120,3 +120,79 @@ export interface SuiviTache {
 
 /** Étapes de traitement pendant lesquelles une réponse est attendue. */
 export const ETAPES_EN_COURS = ['recu', 'routage', 'agent', 'collaboration', 'mission'];
+
+// ---------- Questionnaire d'accueil (GET /v1/accueil) ----------
+// Repris de l'ancienne interface, branche main : coeur/modeles.ts.
+
+export interface RelanceAccueil {
+  tentative: number;
+  manque: string | null;
+  reformulation?: string;
+  exemple?: string | null;
+  choix?: string[];
+  autre?: boolean;
+}
+
+export interface QuestionAccueil {
+  cle: string;
+  intitule: string;
+  aide: string | null;
+  type_reponse: 'texte' | 'choix' | 'nombre' | 'liste' | 'types' | 'local' | 'catalogue';
+  choix: string[];
+  bloquante: boolean;
+  je_ne_sais_pas: boolean;
+  tentatives: number;
+  statut: 'ouverte' | 'jugement' | 'repondue' | 'incomplete' | 'inconnue';
+  relance: RelanceAccueil | null;
+  reponse: unknown;
+  origine: 'statique' | 'dynamique';
+}
+
+export interface ElementConnu {
+  cle: string;
+  libelle: string;
+  texte: string;
+  source: string;
+}
+
+export interface ImageAccueil {
+  id: string;
+  exigence: 'produit' | 'local';
+  resultat: 'en_attente_controle' | 'acceptee' | 'refusee' | 'douteuse' | 'confirmee';
+  motif: string | null;
+  ce_que_montre: string | null;
+  url: string;
+}
+
+export interface ArticleCatalogue {
+  nature: 'produit' | 'service';
+  nom: string;
+  categorie: string | null;
+  description?: string | null;
+  prix: string | null;
+  unite: string | null;
+  disponible: boolean;
+}
+
+export interface EtatAccueil {
+  etat: 'certification' | 'lecture_existant' | 'questions_statiques' | 'questions_dynamiques' | 'images' | 'synthese' | 'valide' | 'suspendu';
+  intervenant: { prenom: string; titre: string; couleur: string };
+  avertissement: string;
+  certification: { texte: string; version: string; certifiee: boolean };
+  types_disponibles: { code: string; libelle: string; exemples: string }[];
+  types: string[];
+  type_principal: string | null;
+  local: boolean | null;
+  coherence: { message: string; type_suggere: string } | null;
+  connu: ElementConnu[];
+  question: QuestionAccueil | null;
+  questions: QuestionAccueil[];
+  en_attente_modele: boolean;
+  exigences_images: Record<string, { minimum: number; retenues: number; en_attente: number; manquantes: number }>;
+  images: ImageAccueil[];
+  catalogue: ArticleCatalogue[];
+  resume: { texte: string; modele: string | null } | null;
+  corrections: string[];
+  raisons_blocage: string[];
+  valide: boolean;
+}

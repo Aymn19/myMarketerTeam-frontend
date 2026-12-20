@@ -55,9 +55,16 @@ export class RegisterComponent {
   }, { validators: sameAsPassword });
 
   constructor() {
-    this.api.get<{ version: string }>('/inscription/accord')
-      .then(a => this.accordVersion.set(a.version))
-      .catch(e => this.error.set(lireErreur(e).message));
+    this.chargerAccord().catch(e => this.error.set(lireErreur(e).message));
+  }
+
+  /** Version de l'accord exigée par le serveur ; redemandée à l'envoi si le premier appel a échoué. */
+  private async chargerAccord(): Promise<string> {
+    if (!this.accordVersion()) {
+      const a = await this.api.get<{ version: string }>('/inscription/accord');
+      this.accordVersion.set(a?.version ?? '');
+    }
+    return this.accordVersion();
   }
 
   bad(c: 'prenom' | 'nom' | 'email' | 'telephone' | 'org' | 'password' | 'confirm' | 'accord') {
@@ -72,13 +79,13 @@ export class RegisterComponent {
     this.submitted.set(true);
     this.error.set('');
     if (this.form.invalid || this.busy()) return;
-    if (!this.accordVersion()) {
-      this.error.set('L’accord d’utilisation n’a pas pu être chargé. Rechargez la page.');
-      return;
-    }
     const v = this.form.getRawValue();
     this.busy.set(true);
     try {
+      if (!(await this.chargerAccord())) {
+        this.error.set('L’accord d’utilisation n’a pas pu être chargé. Réessayez dans un instant.');
+        return;
+      }
       const r = await this.api.post<{ message: string }>('/inscription', {
         prenom: v.prenom.trim(), nom: v.nom.trim(), email: v.email.trim(), telephone: v.telephone.trim(),
         nom_organisation: v.org.trim(), pays: v.country, mot_de_passe: v.password, offre: this.plan(),

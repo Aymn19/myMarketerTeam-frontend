@@ -106,6 +106,34 @@ export const intercepteurJeton: HttpInterceptorFn = (requete, suivant) => {
 export const connexionRequise: CanActivateFn = () =>
   inject(Session).connecte() ? true : inject(Router).createUrlTree(['/connexion']);
 
+/** Espace de travail : l'administrateur qui n'a pas encore créé son organisation va d'abord la remplir. */
+export const organisationRequise: CanActivateFn = () => {
+  const p = inject(Session).profil();
+  return p && !p.organisation_id ? inject(Router).createUrlTree(['/organisation']) : true;
+};
+
+/**
+ * Conversation : le questionnaire d'accueil doit être validé (ou en cours de correction dans
+ * une conversation), comme dans l'ancienne interface. En cas d'erreur, on laisse passer :
+ * la page affichera le problème.
+ */
+export const questionnaireRequis: CanActivateFn = async () => {
+  const http = inject(HttpClient);
+  const router = inject(Router);
+  try {
+    const etat = await firstValueFrom(http.get<{ valide: boolean; corrections: string[] }>('/v1/accueil'));
+    return etat.valide || etat.corrections.length ? true : router.createUrlTree(['/questionnaire']);
+  } catch {
+    return true;
+  }
+};
+
+/** Étape 2 de l'inscription : seulement tant que l'organisation n'existe pas. */
+export const organisationAbsente: CanActivateFn = () => {
+  const p = inject(Session).profil();
+  return p && !p.organisation_id ? true : inject(Router).createUrlTree(['/conversation']);
+};
+
 /** Pages de connexion : inutile d'y rester quand on est déjà connecté. */
 export const deconnexionRequise: CanActivateFn = () =>
   inject(Session).connecte() ? inject(Router).createUrlTree(['/conversation']) : true;

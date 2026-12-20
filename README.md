@@ -2,6 +2,17 @@
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.33.
 
+## Tout démarrer (plateforme + frontend)
+
+```bash
+npm run dev
+```
+
+Démarre Docker Desktop s'il ne tourne pas, puis la plateforme (`../myMarketerTeam-backend`, ou le
+dossier de la variable `MMT_BACKEND`), puis `ng serve` sur http://localhost:4200. Options de
+`ng serve` après `--`, par exemple `npm run dev -- --port 4300`. Ctrl+C n'arrête que
+`ng serve` ; la plateforme s'arrête avec `docker compose stop` dans son dossier.
+
 ## Development server
 
 To start a local development server, run:
