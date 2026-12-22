@@ -1,30 +1,99 @@
-<app-entete-page titre="Consommation" intro="Suivez les ressources utilisées par votre entreprise." />
+<app-entete-page titre="Consommation" intro="Ce que votre équipe a utilisé, et ce qu'il vous reste." />
 
-<section class="info">
-  <strong>Les plafonds sont définis par la plateforme</strong>
-  Consultation en lecture seule. Les valeurs ci-dessous correspondent à votre offre Premium.
-</section>
-
-<div class="period">
-  <span>Du 1 au 30 novembre 2026</span>
-  <span>Actualisé le 21 novembre · 09:30</span>
-</div>
-
-<div class="res-grid">
-  @for (r of ressources; track r.n) {
-    <article class="res">
-      <div class="res-top">{{ r.n }}
-        <span [style.color]="pct(r) >= 90 ? 'var(--warning)' : null">
-          {{ pct(r) >= 90 ? 'Seuil proche' : pct(r) + ' %' }}
-        </span>
-      </div>
-      <div class="res-val">{{ r.fmt }}</div>
-      <div class="track" role="progressbar" [attr.aria-valuenow]="pct(r)" aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="r.n">
-        <div [style.width.%]="pct(r)" [style.background]="r.c"></div>
-      </div>
-      <span class="lead">{{ r.cap }}</span>
-    </article>
+@if (etat() === 'chargement') {
+  <app-etat-liste etat="chargement" chargement="Chargement de votre consommation…" />
+} @else if (etat() === 'erreur') {
+  <app-etat-liste etat="erreur" [message]="erreur()" texteErreur="La consommation n'a pas pu être chargée." (reessayer)="charger()" />
+} @else {
+  @let j = jetons();
+  @if (j && j.niveau !== 'normal') {
+    <div class="msg" [class.al]="j.niveau === 'presque'" [class.er]="j.niveau === 'atteint'" role="status">
+      <app-icone nom="statut-echec" [taille]="20" />
+      <span class="texte">
+        @if (j.niveau === 'atteint') { Vous avez utilisé tous vos jetons d'IA du mois. }
+        @else { Il vous reste {{ 100 - j.pourcent }} % de vos jetons d'IA du mois. }
+      </span>
+      @if (adresseOffres) { <a class="btn" [href]="adresseOffres">Comparer les offres</a> }
+    </div>
   }
-</div>
 
-<p class="note">Exemple de consommation · Les périodes et plafonds sont fournis par la plateforme.</p>
+  <div class="deux">
+    <section class="carte" aria-labelledby="t-jetons">
+      <div class="rang entre"><h2 id="t-jetons">Jetons d'IA</h2><span class="muet">{{ mois() }}</span></div>
+      @if (j) {
+        <p class="valeur"><span class="grand">{{ j.pourcent }} %</span>&ngsp;<span class="muet">de votre limite du mois</span></p>
+        <div class="jauge" role="meter" [attr.aria-valuenow]="j.pourcent" aria-valuemin="0" aria-valuemax="100"
+             [attr.aria-label]="j.pourcent + ' % des jetons du mois utilisés'">
+          <span [class]="j.niveau" [style.width.%]="j.pourcent"></span>
+        </div>
+        <p class="petit">{{ nombre(j.utilises) }} jetons utilisés sur {{ nombre(j.limite) }}.</p>
+      } @else {
+        <p class="grand">Sans limite</p>
+        <p class="petit">Votre offre ne limite pas les jetons d'IA.</p>
+      }
+    </section>
+
+    <section class="carte" aria-labelledby="t-offre">
+      <span class="petit muet">Votre offre</span>
+      <h2 id="t-offre">{{ nomOffre() }}</h2>
+      <a class="btn plein" routerLink="/agents">Voir les agents inclus</a>
+      @if (adresseOffres) { <a class="lien" [href]="adresseOffres">Comparer les offres</a> }
+    </section>
+  </div>
+
+  <div class="grille">
+    @if (images(); as im) {
+      <ng-container *ngTemplateOutlet="compteur; context: { titre: 'Créations d\'images', u: im.creations.utilisees, l: im.creations.limite,
+        reste: pluriel(restant(im.creations.utilisees, im.creations.limite), 'création restante', 'créations restantes') + ' pour vous aujourd\'hui' }" />
+      <ng-container *ngTemplateOutlet="compteur; context: { titre: 'Retouches d\'images', u: im.modifications.utilisees, l: im.modifications.limite,
+        reste: pluriel(restant(im.modifications.utilisees, im.modifications.limite), 'retouche restante', 'retouches restantes') + ' pour vous aujourd\'hui' }" />
+    }
+
+    @if (documents(); as q) {
+      @if (q.limite === 0) {
+        <section class="carte">
+          <h3>Documents</h3>
+          <p class="moyen">En texte</p>
+          <p class="petit">L'offre Standard les produit en PDF.</p>
+        </section>
+      } @else if (q.limite === null) {
+        <section class="carte">
+          <h3>Documents PDF</h3>
+          <p class="moyen">Sans limite</p>
+          <p class="petit">Votre offre ne fixe pas de limite.</p>
+        </section>
+      } @else {
+        <ng-container *ngTemplateOutlet="compteur; context: { titre: 'Documents PDF', u: q.utilises, l: q.limite,
+          reste: q.utilises >= q.limite ? 'Limite du mois atteinte' : pluriel(restant(q.utilises, q.limite), 'PDF restant', 'PDF restants') + ' ce mois-ci' }" />
+      }
+    }
+
+    @if (offre()?.publications_par_semaine != null && semaine() !== null) {
+      @let l = offre()!.publications_par_semaine!;
+      <ng-container *ngTemplateOutlet="compteur; context: { titre: 'Publications par semaine', u: semaine(), l: l,
+        reste: semaine()! >= l ? 'Limite de votre offre atteinte cette semaine' : pluriel(restant(semaine()!, l), 'publication possible', 'publications possibles') + ' cette semaine' }" />
+    }
+
+    <section class="carte" aria-labelledby="t-reseaux">
+      <h3 id="t-reseaux">Réseaux permis</h3>
+      @if (reseauxOffre().permis.length) {
+        <ul class="puces">@for (r of reseauxOffre().permis; track r) { <li class="badge ok">{{ nomReseau(r) }}</li> }</ul>
+      } @else {
+        <p class="petit">Aucun réseau dans votre offre.</p>
+      }
+      @for (r of reseauxOffre().exclus; track r) { <p class="petit">{{ nomReseau(r) }} : non inclus dans votre offre</p> }
+      <a class="lien" routerLink="/publications/reseaux">Voir les réseaux connectés</a>
+    </section>
+  </div>
+}
+
+<ng-template #compteur let-titre="titre" let-u="u" let-l="l" let-reste="reste">
+  <section class="carte">
+    <h3>{{ titre }}</h3>
+    <p class="moyen">{{ nombre(u) }} sur {{ nombre(l) }}</p>
+    <div class="jauge" role="meter" [attr.aria-valuenow]="part(u, l)" aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="titre + ' : ' + u + ' sur ' + l">
+      <span [style.width.%]="part(u, l)"></span>
+    </div>
+    <p class="petit">{{ reste }}</p>
+  </section>
+</ng-template>

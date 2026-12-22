@@ -195,7 +195,7 @@ export interface PhotoJointe {
   basse_resolution: boolean;
 }
 
-/** GET /images/limites : créations et retouches d'images du mois. */
+/** GET /images/limites : créations et retouches d'images permises par personne et par jour. */
 export interface LimitesImages {
   creations: { utilisees: number; limite: number };
   modifications: { utilisees: number; limite: number };
@@ -631,4 +631,52 @@ export interface MembreEquipe {
 
 export interface VueEquipe {
   agents: MembreEquipe[];
+}
+
+// ---------- Sauvegardes et restauration ----------
+
+export type ModeRestauration = 'libre_service' | 'sur_demande' | 'non_prevue';
+
+export interface PointRestauration {
+  id: string;
+  date: string;
+  lignes: number;
+  fichiers: number;
+  octets: number;
+}
+
+/** `bilan` d'une restauration terminée : `lignes` et `fichiers` restaurés, entre autres. */
+export interface SuiviRestauration {
+  id: string;
+  lot_id: string;
+  lot_du: string;
+  statut: 'demandee' | 'lancee' | 'terminee' | 'refusee' | 'echec' | string;
+  demandee_le: string;
+  motif: string | null;
+  lancee_le: string | null;
+  terminee_le: string | null;
+  bilan: Record<string, unknown> | null;
+  erreur: string | null;
+}
+
+/** GET /sauvegardes : réservé à `sauvegardes:restaurer`. */
+export interface EtatSauvegardes {
+  offre: string;
+  mode: ModeRestauration;
+  periode_heures: number;
+  points: PointRestauration[];
+  restaurations: SuiviRestauration[];
+}
+
+// ---------- Contact de la plateforme ----------
+
+export interface MessageContact {
+  objet: string;
+  message: string;
+  piece?: { nom: string; contenu_base64: string } | null;
+}
+
+export interface AccuseContact {
+  id: string;
+  message: string;
 }

@@ -1,42 +1,58 @@
-<app-entete-page titre="Contact plateforme" intro="Une question sur votre espace ? Écrivez à l’équipe plateforme." />
+<app-entete-page titre="Contact plateforme" intro="Un problème ou une question sur la plateforme ? Écrivez-nous." />
 
-<div class="split">
-  <form class="card" [formGroup]="form" (ngSubmit)="send()">
-    <h2>Votre message</h2>
+<div class="deux">
+  @if (accuse(); as a) {
+    <section class="carte" aria-labelledby="t-envoye" role="status">
+      <div class="rang tete">
+        <span class="tuile ok"><app-icone nom="statut-valide" [taille]="22" /></span>
+        <h2 id="t-envoye">Votre message est envoyé</h2>
+      </div>
+      <p>Votre numéro de demande est <span class="fort numero">{{ a.id }}</span>. Gardez-le pour suivre votre échange avec la plateforme.</p>
+      @if (a.message) { <p class="petit muet" dir="auto">{{ a.message }}</p> }
+      <dl class="infos">
+        <dt>Objet</dt><dd dir="auto">{{ a.objet }}</dd>
+        <dt>Envoyé le</dt><dd>{{ a.le }}</dd>
+      </dl>
+      <button type="button" class="btn debut" (click)="nouveau()">Écrire un autre message</button>
+    </section>
+  } @else {
+    <form class="carte" (submit)="$event.preventDefault(); envoyer()" aria-label="Écrire à la plateforme">
+      <label class="champ">
+        <span class="etiquette">Objet</span>
+        <input class="saisie" name="objet" [(ngModel)]="objet" [maxlength]="objetMax" placeholder="Votre demande en quelques mots" autocomplete="off" required>
+      </label>
+      <label class="champ">
+        <span class="etiquette">Message</span>
+        <textarea class="saisie" name="texte" rows="7" [(ngModel)]="texte" [maxlength]="messageMax" placeholder="Que se passe-t-il, sur quel écran, et depuis quand ?" required></textarea>
+      </label>
 
-    <div class="field">
-      <label for="k-email">E-mail de réponse *</label>
-      <input id="k-email" type="email" formControlName="email" [class.invalid]="bad('email')">
-      <p class="hint err">{{ bad('email') ? 'Saisissez une adresse e-mail valide.' : '' }}</p>
-    </div>
+      <div class="champ">
+        <span class="etiquette" id="e-piece">Pièce jointe</span>
+        @if (piece(); as f) {
+          <div class="fichier">
+            <app-icone nom="ui-documents" [taille]="20" />
+            <span class="nom" dir="auto">{{ f.name }}</span>
+            <span class="petit muet">{{ tailleLisible(f.size) }}</span>
+            <button type="button" class="btn t" (click)="retirer()">Retirer<span class="sr-only"> la pièce jointe</span></button>
+          </div>
+        } @else {
+          <button type="button" class="btn debut" aria-describedby="e-piece aide-piece" (click)="champPiece.click()">
+            <app-icone nom="action-televerser" [taille]="20" />Joindre un fichier</button>
+        }
+        <input #champPiece type="file" class="sr-only" tabindex="-1" aria-hidden="true" (change)="choisir(champPiece)">
+        <span class="petit muet" id="aide-piece">Un seul fichier par message, 10 Mo au plus.</span>
+        @if (erreurPiece()) { <span class="err" role="alert">{{ erreurPiece() }}</span> }
+      </div>
 
-    <div class="field">
-      <label for="k-objet">Objet *</label>
-      <input id="k-objet" formControlName="objet" placeholder="Question sur mon espace entreprise" [class.invalid]="bad('objet')">
-      <p class="hint err">{{ bad('objet') ? 'Ce champ est obligatoire.' : '' }}</p>
-    </div>
+      @if (erreur()) { <div class="msg er" role="alert"><span>{{ erreur() }}</span></div> }
+      <button type="submit" class="btn p debut" [disabled]="!complet() || envoi()">{{ envoi() ? 'Envoi…' : 'Envoyer le message' }}</button>
+    </form>
+  }
 
-    <div class="field">
-      <label for="k-msg">Message *</label>
-      <textarea id="k-msg" formControlName="msg" style="min-height:160px"
-                placeholder="Bonjour, je souhaite obtenir des précisions sur…" [class.invalid]="bad('msg')"></textarea>
-      <p class="hint err">{{ bad('msg') ? 'Ce champ est obligatoire.' : '' }}</p>
-    </div>
-
-    <div>
-      <button type="button" class="btn btn-secondary" style="min-width:240px" (click)="file.click()">Ajouter une pièce jointe</button>
-      <input #file type="file" hidden (change)="onFile($event)">
-    </div>
-    <span class="note">{{ fileName() || 'Aucun fichier joint' }}</span>
-
-    <div><button type="submit" class="btn btn-primary" style="min-width:240px">Envoyer le message</button></div>
-  </form>
-
-  <aside class="info">
-    <strong style="font-size:20px;line-height:28px">Un échange plus simple</strong>
-    Précisez la rubrique concernée et décrivez ce que vous souhaitez obtenir.
-    <span class="note">Ne transmettez jamais de mot de passe ni d’information confidentielle.</span>
-    <strong style="margin-top:8px">Un problème grave ?</strong>
-    La rubrique Restauration propose un signalement guidé pour les entreprises Premium.
+  <aside class="carte" aria-labelledby="t-vite">
+    <h2 id="t-vite">Pour aller plus vite</h2>
+    <p>Une capture d'écran aide la plateforme à comprendre le problème.</p>
+    <p class="petit muet">Pour une question sur vos publications ou vos documents, écrivez plutôt à votre équipe.</p>
+    @if (droits.ecrire()) { <a class="btn plein" routerLink="/conversation">Écrire à l'équipe</a> }
   </aside>
 </div>

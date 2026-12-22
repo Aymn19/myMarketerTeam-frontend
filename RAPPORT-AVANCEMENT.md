@@ -44,7 +44,9 @@ l'ancienne interface (section 5).
 | Logo et charte créés avec l'équipe | ✅ Nouveau (lot 6) | `GET/POST /charte-logo`, `POST /charte-logo/actions`, `PUT /charte-logo/logo` |
 | Agents | ✅ Nouveau (lot 6) | `GET /equipe`, `GET /agents` |
 | Collaborateurs | ✅ Branché (lot 6) | `/entreprise/collaborateurs`, `…/titres`, `…/{id}`, `…/{id}/invitation` |
-| Consommation, Restauration, Contact | ⚠️ Encore la maquette | Voir section 7 |
+| Consommation | ✅ Branché (lot 7) | `GET /entreprise/offre`, `GET /images/limites`, quota de `GET /documents`, `GET /publications` (semaine) |
+| Restauration | ✅ Branché (lot 7) | `GET /sauvegardes`, `POST /sauvegardes/restaurations` |
+| Contact plateforme | ✅ Branché (lot 7) | `POST /contact` |
 
 ## 3. Choix techniques
 
@@ -643,6 +645,55 @@ et `5-offres-et-roles`, documents backend 1 à 3, OpenAPI.
   - captures en 1440 et 390 px, clair et sombre : Premium, Standard, Free, Analyste, toutes
     les étapes de la création, liste vide, erreur.
 
+### 22 décembre 2026 : refonte, lot 7 (Consommation, Restauration, Contact)
+
+Source : maquettes `Consommation`, `Restauration`, `Contact`, captures `3-priorite-2` et
+`5-offres-et-roles`, OpenAPI, code des routes du backend (lecture seule).
+
+- **Consommation** (`/consommation`, réécrite) :
+  - jetons d'IA du mois : jauge en Free (« 92 % de votre limite du mois »), « Sans limite »
+    ailleurs ; bandeau à partir de 90 %, puis à 100 % ;
+  - votre offre, avec « Voir les agents inclus » ;
+  - créations et retouches d'images restantes pour la personne, aujourd'hui ;
+  - documents : « En texte » (Free), « X sur 10 » PDF du mois (Standard), « Sans limite » ;
+  - publications de la semaine, en Free seulement, comptées par l'écran comme le serveur
+    (programmées, en cours, publiées) ;
+  - réseaux permis, et ceux que l'offre n'inclut pas ;
+  - l'offre est indispensable (sinon état d'erreur) ; une autre carte illisible est masquée.
+- **Restauration** (`/restauration`, réécrite), réservée à `sauvegardes:restaurer` :
+  - mode, fréquence des sauvegardes et offre ; « Avant de restaurer » ;
+  - points de restauration (date, lignes, fichiers, taille), tableau ou cartes sur mobile ;
+  - Premium : « Restaurer » après confirmation, avec le code reçu par e-mail ; Standard :
+    « Demander la restauration », la plateforme l'applique ou la refuse ; Free : « Non
+    incluse dans votre offre » ;
+  - suivi des demandes : bilan (lignes et fichiers restaurés), erreur, motif du refus ;
+    bandeau « Restauration en cours » et relecture toutes les 10 s tant qu'une demande
+    attend ou tourne ; une seule restauration à la fois ;
+  - états chargement, vide et erreur.
+- **Contact plateforme** (`/contact`, réécrite), ouvert à tous :
+  - objet (200 caractères), message (10 000), une pièce jointe de 10 Mo au plus, sans
+    archive, contrôlée avant l'envoi puis envoyée en base64 ;
+  - accusé : numéro de demande, message du serveur, objet, date, « Écrire un autre
+    message » ;
+  - refus du serveur affichés tels quels (cinq messages par heure au plus) ;
+  - « Écrire à l'équipe » seulement avec `agents:utiliser`.
+- Dates : le premier du mois s'écrit « 1er déc. ».
+- Supprimé : les données fictives des trois anciennes pages.
+- Choix et constats à valider :
+  - « Comparer les offres » et « Voir les offres » restent masqués (`ADRESSE_OFFRES`
+    vide) ;
+  - le serveur n'expose pas la date de la prochaine sauvegarde : seule la fréquence est
+    affichée ;
+  - la confirmation dit ce qui sera remplacé (conversations, documents, publications),
+    comme le choix de la maquette (question 5 de `PAGES_ET_CHAMPS`) ;
+  - le contact ne garde pas l'historique des demandes : seul l'accusé du dernier envoi est
+    affiché.
+- Vérifié :
+  - 173 tests verts, dont 13 sur les écrans du lot ;
+  - build réussi (seul l'avertissement connu sur la taille du style de la conversation) ;
+  - captures en 1440 et 390 px, clair et sombre : Premium, Standard, Free, Analyste,
+    confirmation, restauration en cours, liste vide, erreurs, message envoyé.
+
 ## 7. Prochaines étapes
 
 1. **Démarrer la plateforme et tester de bout en bout :**
@@ -652,13 +703,8 @@ et `5-offres-et-roles`, documents backend 1 à 3, OpenAPI.
    - dictée ;
    - dialogue vocal ;
    - déconnexion.
-2. **Brancher les écrans encore en maquette.** Ils affichent toujours des données fictives :
-
-   | Écran | API |
-   |---|---|
-   | Consommation | `/entreprise/offre`, `/images/limites` |
-   | Restauration | `/sauvegardes` |
-   | Contact | `POST /contact` |
+2. **Lot 8 de la refonte :** Plans terrain, Base de connaissances, Comptes IA. Tous les
+   écrans existants sont désormais branchés sur le backend.
 
 3. **Code de confirmation par e-mail** : géré depuis le lot 1 (`CodeConfirmation`), à
    brancher sur les actions sensibles au fil des lots.

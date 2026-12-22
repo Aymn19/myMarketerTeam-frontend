@@ -174,12 +174,17 @@ function lire(date: string | Date | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** 22 déc. (année affichée si ce n'est pas l'année en cours). */
+/** « 1 déc. » devient « 1er déc. », comme on l'écrit en français. */
+function premier(d: Date, texte: string): string {
+  return d.getDate() === 1 ? texte.replace(/^1(?=\s)/, '1er') : texte;
+}
+
+/** 22 déc. (année affichée si ce n'est pas l'année en cours) ; 1er déc. */
 export function dateCourte(date: string | Date | null | undefined): string {
   const d = lire(date);
   if (!d) return '';
   const memeAnnee = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', ...(memeAnnee ? {} : { year: 'numeric' }) });
+  return premier(d, d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', ...(memeAnnee ? {} : { year: 'numeric' }) }));
 }
 
 /** samedi 26 décembre 2026 */

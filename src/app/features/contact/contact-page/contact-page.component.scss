@@ -1,0 +1,10 @@
+:host{display:flex;flex-direction:column;gap:24px}
+.carte{gap:16px}
+.debut{align-self:flex-start}
+.fort{font-weight:600}
+.numero{overflow-wrap:anywhere}
+.tete{gap:12px;flex-wrap:nowrap}
+.tuile.ok{background:var(--succes-fond);color:var(--succes)}
+.fichier{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:var(--r-10);background:var(--lavande);font-size:14px;line-height:20px}
+.fichier .nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.err{color:var(--erreur);font-size:14px;line-height:20px}

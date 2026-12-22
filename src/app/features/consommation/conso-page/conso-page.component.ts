@@ -1,30 +1,125 @@
-import { Component } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Api, lireErreur } from '../../../core/api/api';
+import { EtatPublication, LimitesImages, LimitesOffre, ListeDocuments, Publication } from '../../../core/api/modeles';
+import { ADRESSE_OFFRES, LIBELLES_OFFRE } from '../../../core/droits';
+import { RESEAUX } from '../../../core/libelles';
+import { OffreService } from '../../../core/services/offre.service';
 import { EntetePageComponent } from '../../../shared/entete-page/entete-page.component';
+import { EtatListeComponent } from '../../../shared/etat-liste/etat-liste.component';
+import { IconeComponent } from '../../../shared/icone/icone.component';
+import { lundi } from '../../publications/calendrier/calendrier.component';
 
-interface Ressource {
-  n: string;      // nom affiché
-  used: number;   // quantité utilisée
-  max: number;    // plafond
-  fmt: string;    // texte affiché (ex. « 6 400 / 10 000 »)
-  cap: string;    // légende sous la barre
-  c: string;      // couleur de la barre
+/** États qui comptent dans la limite hebdomadaire (comme le serveur). */
+const COMPTEES: EtatPublication[] = ['planifiee', 'en_cours', 'publiee'];
+const JOUR = 86_400_000;
+/** Seuil à partir duquel la jauge des jetons passe en alerte. */
+export const SEUIL_ALERTE = 90;
+
+export type Niveau = 'normal' | 'presque' | 'atteint';
+
+/** Part utilisée, en pourcentage entier borné à 100. */
+export function part(utilise: number, limite: number): number {
+  return limite > 0 ? Math.min(100, Math.round((100 * utilise) / limite)) : 100;
 }
 
+export function niveau(pourcent: number): Niveau {
+  return pourcent >= 100 ? 'atteint' : pourcent >= SEUIL_ALERTE ? 'presque' : 'normal';
+}
+
+const nombre = new Intl.NumberFormat('fr-FR');
+
+/**
+ * Consommation (Paramètres) : jetons d'IA du mois, images du jour, documents PDF du mois,
+ * publications de la semaine (offre limitée) et réseaux permis. Lecture seule.
+ * L'offre (GET /entreprise/offre) est indispensable ; les autres cartes se masquent si leur
+ * lecture échoue.
+ */
 @Component({
-  imports: [EntetePageComponent],
   selector: 'app-conso-page',
-  templateUrl: './conso-page.component.html'
+  imports: [NgTemplateOutlet, RouterLink, EntetePageComponent, EtatListeComponent, IconeComponent],
+  templateUrl: './conso-page.component.html',
+  styleUrl: './conso-page.component.scss',
 })
 export class ConsoPageComponent {
-  ressources: Ressource[] = [
-    { n: 'Crédits IA', used: 6400, max: 10000, fmt: '6 400 / 10 000', cap: 'crédits utilisés', c: 'var(--brand)' },
-    { n: 'Contenus générés', used: 148, max: 250, fmt: '148 / 250', cap: 'contenus ce mois-ci', c: 'var(--brand)' },
-    { n: 'Campagnes actives', used: 8, max: 20, fmt: '8 / 20', cap: 'campagnes simultanées', c: '#00b4ff' },
-    { n: 'E-mails envoyés', used: 9600, max: 10000, fmt: '9 600 / 10 000', cap: 'e-mails ce mois-ci', c: 'var(--warning)' },
-    { n: 'Rapports générés', used: 18, max: 50, fmt: '18 / 50', cap: 'rapports ce mois-ci', c: 'var(--brand)' },
-    { n: 'Stockage', used: 2.4, max: 10, fmt: '2,4 / 10 Go', cap: 'espace utilisé', c: '#00b4ff' },
-  ];
+  private api = inject(Api);
+  private offreService = inject(OffreService);
+  readonly adresseOffres = ADRESSE_OFFRES;
+  readonly nombre = (n: number) => nombre.format(n);
 
-  // Pourcentage utilisé, arrondi
-  pct(r: Ressource) { return Math.round(r.used / r.max * 100); }
+  etat = signal<'chargement' | 'erreur' | 'pret'>('chargement');
+  erreur = signal('');
+  offre = signal<LimitesOffre | null>(null);
+  images = signal<LimitesImages | null>(null);
+  documents = signal<ListeDocuments['quota'] | null>(null);
+  semaine = signal<number | null>(null);
+
+  readonly nomOffre = computed(() => { const o = this.offre(); return o ? LIBELLES_OFFRE[o.offre] : ''; });
+  readonly mois = computed(() => {
+    const t = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(new Date());
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  });
+
+  /** Jetons : null quand l'offre n'a pas de limite. */
+  readonly jetons = computed(() => {
+    const o = this.offre();
+    if (!o || o.jetons_par_mois === null) return null;
+    const p = part(o.jetons_utilises, o.jetons_par_mois);
+    return { pourcent: p, niveau: niveau(p), utilises: o.jetons_utilises, limite: o.jetons_par_mois };
+  });
+
+  /** Réseaux connus de la plateforme, permis ou non par l'offre. */
+  readonly reseauxOffre = computed(() => {
+    const permis = this.offre()?.plateformes_sociales ?? [];
+    const tous = [...new Set([...Object.keys(RESEAUX), ...permis])];
+    return { permis: tous.filter(r => permis.includes(r)), exclus: tous.filter(r => !permis.includes(r)) };
+  });
+
+  constructor() {
+    void this.charger();
+  }
+
+  async charger() {
+    this.etat.set('chargement');
+    const [offre] = await Promise.all([
+      this.offreService.charger(true),
+      this.api.get<LimitesImages>('/images/limites').then(l => this.images.set(l)).catch(() => this.images.set(null)),
+      this.api.get<ListeDocuments>('/documents').then(l => this.documents.set(l.quota)).catch(() => this.documents.set(null)),
+    ]);
+    if (!offre) {
+      // OffreService avale l'erreur : une seconde lecture donne le message du serveur.
+      try { this.offre.set(await this.api.get<LimitesOffre>('/entreprise/offre')); }
+      catch (e) { this.erreur.set(lireErreur(e).message); this.etat.set('erreur'); return; }
+    } else {
+      this.offre.set(offre);
+    }
+    await this.compterSemaine();
+    this.etat.set('pret');
+  }
+
+  /** Offre limitée : publications de la semaine en cours qui comptent, comptées par l'écran. */
+  private async compterSemaine() {
+    if (this.offre()?.publications_par_semaine == null) { this.semaine.set(null); return; }
+    const debut = lundi(new Date());
+    const fin = new Date(debut.getTime() + 7 * JOUR);
+    try {
+      const pubs = await this.api.get<Publication[]>(
+        `/publications?du=${encodeURIComponent(debut.toISOString())}&au=${encodeURIComponent(fin.toISOString())}`);
+      this.semaine.set(pubs.filter(p => COMPTEES.includes(p.etat)).length);
+    } catch {
+      this.semaine.set(null);
+    }
+  }
+
+  part = part;
+  nomReseau(r: string): string {
+    return RESEAUX[r] || r;
+  }
+  restant(utilise: number, limite: number) {
+    return Math.max(0, limite - utilise);
+  }
+  pluriel(n: number, un: string, plusieurs: string) {
+    return `${this.nombre(n)} ${n > 1 ? plusieurs : un}`;
+  }
 }
