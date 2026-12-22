@@ -1,12 +1,13 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ToastService } from '../../../core/services/toast.service';
+import { EntetePageComponent } from '../../../shared/entete-page/entete-page.component';
 
 interface Backup { d: string; n: string; }
 
 @Component({
   selector: 'app-resto-page',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, EntetePageComponent],
   templateUrl: './resto-page.component.html'
 })
 export class RestoPageComponent {

@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { EntetePageComponent } from '../../../shared/entete-page/entete-page.component';
 
 interface Ressource {
   n: string;      // nom affiché
@@ -10,6 +11,7 @@ interface Ressource {
 }
 
 @Component({
+  imports: [EntetePageComponent],
   selector: 'app-conso-page',
   templateUrl: './conso-page.component.html'
 })

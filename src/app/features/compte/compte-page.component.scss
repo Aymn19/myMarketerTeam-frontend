@@ -1,0 +1,9 @@
+:host{display:flex;flex-direction:column;gap:24px}
+.colonne{gap:24px;min-width:0}
+.champs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.aide{font-weight:400}
+.infos-compte{margin:0;display:flex;flex-direction:column;gap:12px}
+.infos-compte div{display:flex;justify-content:space-between;gap:16px;font-size:14px;line-height:20px}
+.infos-compte dt{color:var(--ink-muted)}
+.infos-compte dd{margin:0;text-align:right;overflow-wrap:anywhere}
+@media (max-width:760px){.champs{grid-template-columns:minmax(0,1fr)}}

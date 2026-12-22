@@ -1,299 +1,480 @@
-<div class="page stack">
-  <header>
-    <h1>Questionnaire d’accueil</h1>
-    <p class="subtitle">Présentez votre activité à votre équipe d’agents : elle s’en sert pour tout son travail.
-      Vos réponses sont enregistrées à chaque étape.</p>
-  </header>
+<header class="tetiere">
+  <img class="marque" src="/logos/logo-clair-slogan.png" alt="myMarketerTeam" width="210" height="47">
+  <app-bouton-theme />
+</header>
 
-  @if (etat(); as e) {
-    <div class="progress" role="progressbar" [attr.aria-valuenow]="progression()" aria-valuemin="0" aria-valuemax="100">
-      <span [style.width.%]="progression()"></span>
-    </div>
-
-    @if (!modifiable()) {
-      <div class="note">Seul l’administrateur de l’entreprise répond au questionnaire d’accueil.</div>
-    }
-
-    <!-- 1. Certification -->
-    @if (e.etat === 'certification') {
-      <section class="card">
-        <h2>Avant de commencer</h2>
-        @if (e.avertissement) { <p class="lead">{{ e.avertissement }}</p> }
-        <label class="check">
-          <input type="checkbox" [(ngModel)]="certifie" name="certifie" [disabled]="!modifiable()">
-          <span>{{ e.certification.texte }}</span>
-        </label>
-        <button type="button" class="btn btn-primary" (click)="commencer(e)" [disabled]="!certifie || busy() || !modifiable()">Commencer</button>
+<main class="parcours" id="contenu">
+  @if (!etat()) {
+    @if (erreurChargement()) {
+      <section class="carte centre" aria-labelledby="t-erreur">
+        <h1 id="t-erreur" class="titre-moyen">Le questionnaire ne s'affiche pas</h1>
+        <div class="msg er" role="alert"><app-icone nom="statut-echec" [taille]="20" /><span>{{ erreurChargement() }}</span></div>
+        <button class="btn p" type="button" (click)="charger()">Réessayer</button>
       </section>
     } @else {
+      <section class="carte centre attente" aria-busy="true">
+        <app-losange [pense]="true" [taille]="32" />
+        <p class="muet" role="status">Chargement…</p>
+      </section>
+    }
+  } @else {
+    @let e = etat()!;
 
-      @if (!e.certification.certifiee && e.etat !== 'valide') {
-        <section class="card warn">
-          <p>Le texte de la certification a changé. Cochez de nouveau la case pour continuer.</p>
-          <label class="check">
-            <input type="checkbox" [(ngModel)]="certifie" name="recertifie">
-            <span>{{ e.certification.texte }}</span>
-          </label>
-          <button type="button" class="btn btn-primary" (click)="commencer(e)" [disabled]="!certifie || busy()">Confirmer</button>
-        </section>
-      }
+    @if (attenteCollaborateur()) {
+      <!-- Collaborateur : il ne voit jamais les questions. -->
+      <section class="carte centre attente" aria-labelledby="t-collab">
+        <div class="tuile"><app-icone nom="ui-collaborateurs" [taille]="22" /></div>
+        <h1 id="t-collab" class="titre-moyen">Votre administrateur termine la présentation de l'entreprise</h1>
+        <p class="muet">Vous pourrez travailler avec l'équipe dès que ce sera fini. Revenez un peu plus tard.</p>
+        <button class="btn" type="button" (click)="deconnecter()">Se déconnecter</button>
+      </section>
+    } @else {
+      @switch (ecran()) {
 
-      <!-- Ce que la plateforme sait déjà -->
-      @if (e.connu.length && e.etat !== 'valide') {
-        <details class="card" [open]="e.etat === 'questions_statiques'">
-          <summary><b>Ce que nous savons déjà</b> ({{ e.connu.length }})</summary>
-          <ul class="connu">
-            @for (c of e.connu; track c.cle) {
-              <li>
-                <span class="lib">{{ c.libelle }}</span>
-                @if (enEdition() === c.cle) {
-                  <input class="edit" [(ngModel)]="valeurEditee" [name]="'connu-' + c.cle" [attr.aria-label]="c.libelle">
-                  <button type="button" class="btn-tertiary" (click)="corrigerConnu(c.cle)" [disabled]="!valeurEditee.trim() || busy()">Enregistrer</button>
-                  <button type="button" class="btn-tertiary" (click)="enEdition.set(null)">Annuler</button>
-                } @else {
-                  <span class="val">{{ c.texte }}</span>
-                  <small class="src">{{ c.source === 'inscription' ? 'inscription' : 'questionnaire' }}</small>
-                  @if (modifiable() && corrigeable(c.cle)) {
-                    <button type="button" class="btn-tertiary" (click)="editer(c.cle, c.texte)">Modifier</button>
-                  }
-                }
-              </li>
+        @case ('certification') {
+          <section class="carte etroite" aria-labelledby="t-certif">
+            <ng-container *ngTemplateOutlet="leo; context: { $implicit: e }" />
+            <h1 id="t-certif" class="titre-grand">Présentez votre entreprise à votre équipe</h1>
+            <p>{{ e.intervenant.prenom }} vous pose {{ maximum() }} questions au plus. Tant que le résumé n'est pas validé, aucun agent ne travaille.</p>
+            @if (certificationPerimee()) {
+              <div class="msg al" role="alert"><app-icone nom="statut-alerte" [taille]="20" /><span>Le texte de la certification a changé : relisez-le.</span></div>
             }
-          </ul>
-        </details>
-      }
+            @if (e.avertissement) {
+              <div class="msg"><app-icone nom="statut-alerte" [taille]="20" /><span>{{ e.avertissement }}</span></div>
+            }
+            <label class="case">
+              <input type="checkbox" [(ngModel)]="certifie" name="certifie">
+              <span>{{ e.certification.texte }}</span>
+            </label>
+            @if (error()) { <div class="msg er" role="alert"><span>{{ error() }}</span></div> }
+            <div class="rang">
+              <button class="btn p" type="button" [disabled]="!certifie || busy()" (click)="commencer(e)">Commencer</button>
+            </div>
+          </section>
+        }
 
-      @if (e.etat === 'suspendu') {
-        <section class="card warn">
-          <p>L’accueil est suspendu : une information indispensable reste floue après trois essais.
-            Prenez le temps de la préparer, puis reprenez : rien n’est perdu.</p>
-          <button type="button" class="btn btn-primary" (click)="reprendre()" [disabled]="busy() || !modifiable()">Reprendre l’accueil</button>
-        </section>
-      }
+        @case ('preparation') {
+          <section class="carte centre attente" aria-live="polite">
+            <app-losange [pense]="true" [taille]="32" />
+            <h1 class="titre-moyen">{{ e.intervenant.prenom }} prépare vos questions…</h1>
+            <p class="muet">Il relit ce que vous avez déjà donné à l'inscription.</p>
+          </section>
+        }
 
-      @if (e.coherence; as c) {
-        <section class="card warn">
-          <p>{{ c.message }}</p>
-          <div class="row">
-            <button type="button" class="btn btn-primary" (click)="confirmerTypes(true)" [disabled]="busy()">Ajouter « {{ libelleType(e, c.type_suggere) }} »</button>
-            <button type="button" class="btn btn-secondary" (click)="confirmerTypes(false)" [disabled]="busy()">Garder mes choix</button>
-          </div>
-        </section>
-      }
+        @case ('redaction') {
+          <section class="carte centre attente" aria-live="polite">
+            <app-losange [pense]="true" [taille]="32" />
+            <h1 class="titre-moyen">{{ e.intervenant.prenom }} rédige le résumé de votre entreprise…</h1>
+            <p class="muet">Cela prend quelques secondes.</p>
+          </section>
+        }
 
-      <!-- 2. Question en cours, posée par l'agent -->
-      @if (e.etat !== 'suspendu' && e.question; as q) {
-        <section class="card question" [style.border-left-color]="e.intervenant.couleur">
-          <div class="agent">
-            <span class="avatar" [style.background]="e.intervenant.couleur">{{ e.intervenant.prenom[0] }}</span>
-            <span><b>{{ e.intervenant.prenom }}</b> · {{ e.intervenant.titre }}</span>
-          </div>
-
-          @if (q.statut === 'jugement') {
-            <p class="lead" role="status">{{ e.intervenant.prenom }} lit votre réponse…</p>
-          } @else {
-            <h2>{{ q.relance?.reformulation || q.intitule }}@if (q.bloquante) {<span class="req" title="Indispensable"> *</span>}</h2>
-            @if (q.relance; as r) {
-              <div class="relance">
-                @if (r.manque) { <p>Il manque : {{ r.manque }}</p> }
-                @if (r.exemple) { <p>Exemple : <em>{{ r.exemple }}</em></p> }
-                <small>Essai {{ r.tentative }} sur 3</small>
+        @case ('suspendu') {
+          <section class="carte etroite" aria-labelledby="t-pause">
+            <ng-container *ngTemplateOutlet="leo; context: { $implicit: e }" />
+            <h1 id="t-pause" class="titre-moyen">Faisons une pause</h1>
+            <p>Cette question est indispensable : sans la réponse, votre équipe ne peut pas travailler correctement.</p>
+            @if (e.question) {
+              <div class="encadre">
+                <p class="fort">{{ e.question.intitule }}</p>
+                <p class="petit muet">Préparez l'information, puis reprenez. Vous aurez 3 nouveaux essais.</p>
               </div>
+            } @else {
+              <p class="petit muet">Préparez l'information, puis reprenez. Vous aurez 3 nouveaux essais.</p>
             }
-            @if (q.aide && !q.relance) { <p class="hint">{{ q.aide }}</p> }
+            @if (error()) { <div class="msg er" role="alert"><span>{{ error() }}</span></div> }
+            <div class="rang"><button class="btn p" type="button" [disabled]="busy()" (click)="reprendre()">Reprendre</button></div>
+          </section>
+        }
 
-            @if (modifiable()) {
-              @switch (q.type_reponse) {
-                @case ('types') {
-                  <div class="types">
-                    @for (t of e.types_disponibles; track t.code) {
-                      <label class="check">
-                        <input type="checkbox" [checked]="typesCoches().includes(t.code)" (change)="basculerType(t.code)">
-                        <span><b>{{ t.libelle }}</b> <small class="hint">({{ t.exemples }})</small></span>
-                      </label>
-                    }
+        @case ('fin') {
+          <section class="carte centre attente" aria-labelledby="t-fin">
+            <div class="tuile ok"><app-icone nom="statut-valide" [taille]="22" /></div>
+            <h1 id="t-fin" class="titre-moyen">Votre équipe connaît maintenant votre entreprise</h1>
+            <p class="muet">Le résumé validé est enregistré dans votre base de connaissances.</p>
+            <button class="btn p" type="button" (click)="commencerAvecEquipe()">Commencer avec l'équipe</button>
+          </section>
+        }
+
+        @case ('question') {
+          <div class="duo">
+            <div class="pile colonne">
+              @if (e.question) {
+                <div class="pile serre">
+                  <span class="petit muet" id="progression">Question {{ numero() }} sur {{ maximum() }} au plus</span>
+                  <div class="jauge" role="progressbar" aria-labelledby="progression"
+                       [attr.aria-valuenow]="numero()" aria-valuemin="0" [attr.aria-valuemax]="maximum()">
+                    <span [style.width.%]="pourcentage()"></span>
                   </div>
-                  @if (typesCoches().length) {
-                    <p class="lead">Type principal :</p>
-                    <div class="chips">
-                      @for (code of typesCoches(); track code) {
-                        <button type="button" class="chip" [class.on]="principal === code" [attr.aria-pressed]="principal === code" (click)="principal = code">{{ libelleType(e, code) }}</button>
-                      }
+                </div>
+              }
+              @if (e.corrections.length) {
+                <div class="msg">
+                  <app-icone nom="statut-alerte" [taille]="20" />
+                  <span>Correction en cours : {{ e.intervenant.prenom }} reprend les points choisis, puis refait le résumé.
+                    Pendant les corrections, la conversation avec {{ e.intervenant.prenom }} reste ouverte.</span>
+                  <a routerLink="/conversation">Ouvrir la conversation</a>
+                </div>
+              }
+
+              @if (e.coherence) {
+                <section class="carte question" aria-labelledby="t-coherence">
+                  <ng-container *ngTemplateOutlet="leo; context: { $implicit: e }" />
+                  <h1 id="t-coherence" class="titre-question">{{ e.coherence.message }}</h1>
+                  @if (error()) { <div class="msg er" role="alert"><span>{{ error() }}</span></div> }
+                  <div class="rang">
+                    <button class="btn p" type="button" [disabled]="busy()" (click)="confirmerTypes(true)">Ajouter {{ libelleType(e, e.coherence.type_suggere) }}</button>
+                    <button class="btn" type="button" [disabled]="busy()" (click)="confirmerTypes(false)">Garder mes types</button>
+                  </div>
+                </section>
+              } @else if (e.question) {
+                @let q = e.question;
+                <section class="carte question" aria-labelledby="t-question">
+                  <div class="rang entre">
+                    <ng-container *ngTemplateOutlet="leo; context: { $implicit: e }" />
+                    <button class="btn ecouter" type="button" (click)="ecouter(q)" [disabled]="lecture() === 'preparation'"
+                            [attr.aria-label]="lecture() === 'lecture' ? 'Arrêter la lecture' : 'Écouter la question'">
+                      @if (lecture() === 'preparation') { <app-losange [pense]="true" [taille]="20" /> }
+                      @else { <app-icone [nom]="lecture() === 'lecture' ? 'action-fermer' : 'action-ecouter'" [taille]="20" /> }
+                      {{ libelleLecture() }}
+                    </button>
+                  </div>
+                  @if (messageLecture()) { <p class="petit erreur" role="status">{{ messageLecture() }}</p> }
+                  @if (q.bloquante) { <span class="badge al obligatoire">Obligatoire</span> }
+                  <h1 id="t-question" class="titre-question">{{ q.intitule }}</h1>
+                  @if (q.utilite) { <p class="petit muet">À quoi ça sert : {{ q.utilite }}</p> }
+
+                  @if (q.relance) {
+                    <div class="pile echange">
+                      @if (reponsePrecedente(q)) { <p class="moi"><span class="sr-only">Votre réponse : </span>{{ reponsePrecedente(q) }}</p> }
+                      <div class="dit" role="status">
+                        @if (q.relance.manque) { <p>{{ q.relance.manque }}</p> }
+                        @if (q.relance.reformulation) { <p class="fort">{{ q.relance.reformulation }}</p> }
+                        @if (q.relance.exemple) { <p class="petit">Exemple : {{ q.relance.exemple }}</p> }
+                        <span class="petit muet">Essai {{ q.relance.tentative }} sur 3</span>
+                      </div>
                     </div>
                   }
-                  <button type="button" class="btn btn-primary" (click)="envoyer(q, { types: typesCoches(), principal })" [disabled]="!typesCoches().length || !principal || busy()">Envoyer</button>
-                }
-                @case ('local') {
-                  <div class="row">
-                    <button type="button" class="btn btn-primary" (click)="envoyer(q, 'Oui')" [disabled]="busy()">Oui</button>
-                    <button type="button" class="btn btn-secondary" (click)="envoyer(q, 'Non')" [disabled]="busy()">Non</button>
-                  </div>
-                }
-                @case ('catalogue') {
-                  <div class="table-wrap">
-                    <table>
-                      <thead><tr><th>Nom *</th><th>Catégorie</th><th>Prix</th><th>Unité ou durée</th><th></th></tr></thead>
-                      <tbody>
-                        @for (a of lignes(); track $index; let i = $index) {
-                          <tr>
-                            <td><input [(ngModel)]="a.nom" [name]="'nom-' + i" aria-label="Nom"></td>
-                            <td><input [(ngModel)]="a.categorie" [name]="'cat-' + i" aria-label="Catégorie"></td>
-                            <td><input [(ngModel)]="a.prix" [name]="'prix-' + i" inputmode="decimal" aria-label="Prix"></td>
-                            <td><input [(ngModel)]="a.unite" [name]="'unite-' + i" aria-label="Unité ou durée"></td>
-                            <td><button type="button" class="btn-tertiary danger" (click)="retirerLigne(i)">Retirer</button></td>
-                          </tr>
+
+                  @if (q.statut === 'jugement') {
+                    <div class="rang juge" role="status">
+                      <app-losange [pense]="true" [taille]="28" />
+                      <span>{{ e.intervenant.prenom }} lit votre réponse…</span>
+                    </div>
+                  } @else {
+                    @switch (q.type_reponse) {
+                      @case ('types') {
+                        <fieldset class="pile groupe">
+                          <legend class="sr-only">Types d'activité</legend>
+                          @for (t of e.types_disponibles; track t.code) {
+                            <div class="option" [class.cochee]="typesCoches().includes(t.code)">
+                              <label class="option-case">
+                                <input type="checkbox" [checked]="typesCoches().includes(t.code)" (change)="basculerType(t.code)">
+                                <span class="pile serre">
+                                  <span class="fort">{{ t.libelle }}</span>
+                                  <span class="petit muet">{{ t.exemples }}</span>
+                                </span>
+                              </label>
+                              @if (typesCoches().includes(t.code)) {
+                                <label class="principal petit">
+                                  <input type="radio" name="principal" [checked]="principal() === t.code" (change)="principal.set(t.code)">
+                                  C'est mon activité principale
+                                </label>
+                              }
+                            </div>
+                          }
+                        </fieldset>
+                      }
+                      @case ('local') {
+                        <div class="rang" role="group" aria-labelledby="t-question">
+                          @for (c of choixDe(q); track c) {
+                            <button class="puce" type="button" [attr.aria-pressed]="choixFait() === c" (click)="choisir(c)">{{ c }}</button>
+                          }
+                        </div>
+                      }
+                      @case ('catalogue') {
+                        <div class="pile">
+                          @for (a of lignes(); track $index; let i = $index) {
+                            <div class="art" role="group" [attr.aria-label]="'Ligne ' + (i + 1)">
+                              <label class="champ">Nature
+                                <select class="saisie" [ngModel]="a.nature" (ngModelChange)="majLigne(i, { nature: $event })" [name]="'nature' + i">
+                                  <option value="produit">Produit</option>
+                                  <option value="service">Service</option>
+                                </select>
+                              </label>
+                              <label class="champ">Nom
+                                <input class="saisie" maxlength="200" [ngModel]="a.nom" (ngModelChange)="majLigne(i, { nom: $event })" [name]="'nom' + i"
+                                       [attr.aria-invalid]="erreursLignes()[i] ? true : null" [attr.aria-describedby]="erreursLignes()[i] ? 'err-ligne-' + i : null">
+                              </label>
+                              <label class="champ">Prix
+                                <input class="saisie" inputmode="decimal" [ngModel]="a.prix" (ngModelChange)="majLigne(i, { prix: $event })" [name]="'prix' + i">
+                              </label>
+                              <label class="champ">Unité
+                                <input class="saisie" placeholder="pièce, heure, kg" [ngModel]="a.unite" (ngModelChange)="majLigne(i, { unite: $event })" [name]="'unite' + i">
+                              </label>
+                              <label class="champ large">Catégorie
+                                <input class="saisie" [ngModel]="a.categorie" (ngModelChange)="majLigne(i, { categorie: $event })" [name]="'categorie' + i">
+                              </label>
+                              <label class="champ large">Description
+                                <input class="saisie" maxlength="1000" [ngModel]="a.description" (ngModelChange)="majLigne(i, { description: $event })" [name]="'description' + i">
+                              </label>
+                              <div class="rang entre large">
+                                <label class="case">
+                                  <input type="checkbox" [ngModel]="a.disponible" (ngModelChange)="majLigne(i, { disponible: $event })" [name]="'disponible' + i">
+                                  Disponible
+                                </label>
+                                <button class="btn t supprimer" type="button" (click)="retirerLigne(i)">Supprimer la ligne</button>
+                              </div>
+                              @if (erreursLignes()[i]) { <p class="petit erreur large" [id]="'err-ligne-' + i" role="alert">{{ erreursLignes()[i] }}</p> }
+                            </div>
+                          }
+                          <div class="rang">
+                            <button class="btn" type="button" (click)="ajouterLigne(e)"><app-icone nom="action-ajouter" [taille]="20" /> Ajouter une ligne</button>
+                          </div>
+                          <p class="petit muet">{{ q.aide || 'Un par ligne : nom, catégorie, prix. Vous pourrez la compléter ensuite.' }}</p>
+                        </div>
+                      }
+                      @default {
+                        @if (enChoix(q)) {
+                          <div class="pile">
+                            <div class="rang" role="group" aria-labelledby="t-question">
+                              @for (c of choixDe(q); track c) {
+                                <button class="puce" type="button" [attr.aria-pressed]="choixFait() === c" (click)="choisir(c)">{{ c }}</button>
+                              }
+                            </div>
+                            @if (q.relance?.autre) {
+                              <label class="champ">Autre réponse
+                                <input class="saisie" [(ngModel)]="autre" name="autre" (ngModelChange)="choixFait.set('')">
+                              </label>
+                            }
+                          </div>
+                        } @else {
+                          <label class="champ">Votre réponse
+                            <textarea class="saisie" rows="5" [(ngModel)]="texte" name="texte" [attr.aria-describedby]="q.aide ? 'aide-question' : null"></textarea>
+                          </label>
+                          @if (q.aide) { <p class="petit muet" id="aide-question">{{ q.aide }}</p> }
                         }
-                      </tbody>
-                    </table>
-                  </div>
-                  <div class="row">
-                    <button type="button" class="btn-tertiary" (click)="ajouterLigne(e)">+ Ajouter une ligne</button>
-                    <button type="button" class="btn btn-primary" (click)="envoyerCatalogue(q)" [disabled]="!lignesValides() || busy()">Enregistrer la liste</button>
-                  </div>
-                }
-                @case ('choix') {
-                  <div class="chips">
-                    @for (c of choixDe(q); track c) {
-                      <button type="button" class="chip" (click)="envoyer(q, c)" [disabled]="busy()">{{ c }}</button>
+                      }
                     }
-                  </div>
-                  <div class="field">
-                    <label for="q-autre">Autre</label>
-                    <input id="q-autre" [(ngModel)]="texte" name="autre">
-                  </div>
-                  <button type="button" class="btn btn-primary" (click)="envoyer(q, texte)" [disabled]="!texte.trim() || busy()">Envoyer</button>
-                }
-                @default {
-                  @if (choixDe(q).length) {
-                    <div class="chips">
-                      @for (c of choixDe(q); track c) {
-                        <button type="button" class="chip" (click)="envoyer(q, c)" [disabled]="busy()">{{ c }}</button>
+                  }
+
+                  @if (error()) { <div class="msg er" role="alert"><app-icone nom="statut-echec" [taille]="20" /><span>{{ error() }}</span></div> }
+
+                  @if (q.statut !== 'jugement') {
+                    <div class="rang">
+                      <button class="btn p" type="button" [disabled]="busy() || e.en_attente_modele" (click)="envoyerQuestion(q)">Envoyer la réponse</button>
+                      @if (q.je_ne_sais_pas) {
+                        <button class="btn t" type="button" [disabled]="busy() || e.en_attente_modele" (click)="jeNeSaisPas(q)">Je ne sais pas</button>
                       }
                     </div>
-                    <p class="hint">Ou écrivez votre réponse :</p>
                   }
-                  <div class="field">
-                    <textarea [(ngModel)]="texte" name="texte" rows="3" aria-label="Votre réponse"
-                      [placeholder]="q.relance?.exemple || q.aide || 'Votre réponse'"></textarea>
+                </section>
+              }
+            </div>
+            <ng-container *ngTemplateOutlet="connuTpl; context: { $implicit: e }" />
+          </div>
+        }
+
+        @case ('images') {
+          <section class="carte" aria-labelledby="t-photos">
+            <ng-container *ngTemplateOutlet="leo; context: { $implicit: e }" />
+            <h1 id="t-photos" class="titre-question">Montrez-nous votre activité</h1>
+            <p class="muet">{{ e.intervenant.prenom }} vérifie que chaque photo correspond à votre entreprise. Les données de localisation sont retirées.</p>
+          </section>
+          @if (error()) { <div class="msg er" role="alert"><span>{{ error() }}</span></div> }
+          <div class="moitie">
+            @for (x of exigences(e); track x.code) {
+              <section class="carte" [attr.aria-labelledby]="'t-ex-' + x.code">
+                <div class="rang entre">
+                  <h2 [id]="'t-ex-' + x.code">{{ x.nom }}</h2>
+                  <span class="badge" [class.ok]="x.complete" [class.al]="!x.complete">{{ compte(x.bilan) }}</span>
+                </div>
+                <div class="depot" [class.survol]="survol() === x.code"
+                     (dragover)="survoler(x.code, $event)" (dragleave)="survol.set(null)" (drop)="lacher(x.code, $event)">
+                  <app-icone nom="action-televerser" [taille]="24" />
+                  <span>Déposez une photo ici</span>
+                  <button class="btn" type="button" [disabled]="busy()" (click)="fichier.click()">Choisir une photo</button>
+                  <input #fichier class="sr-only" type="file" accept="image/jpeg,image/png" tabindex="-1" aria-hidden="true"
+                         (change)="choisirFichier(x.code, $event)">
+                  <span class="petit">JPG ou PNG, 10 Mo au plus, 800 × 600 pixels au moins</span>
+                </div>
+                @if (erreursPhotos()[x.code]) { <p class="petit erreur" role="alert">{{ erreursPhotos()[x.code] }}</p> }
+                @for (i of imagesDe(e, x.code); track i.id) {
+                  <div class="photo">
+                    <img class="vignette" [src]="i.url" alt="" width="112" height="84">
+                    <div class="pile serre detail">
+                      <span [class]="'badge ' + motPhoto(i).teinte">{{ motPhoto(i).mot }}</span>
+                      @if (textePhoto(i)) { <span class="petit">{{ textePhoto(i) }}</span> }
+                      @if (i.resultat === 'douteuse' || i.resultat === 'refusee') {
+                        <div class="rang gestes">
+                          @if (i.resultat === 'douteuse') {
+                            <button class="btn" type="button" [disabled]="busy()" (click)="confirmerImage(i)">Oui, elle concerne mon activité</button>
+                          }
+                          <button class="btn t supprimer" type="button" [disabled]="busy()" (click)="retirerImage(i)">Retirer</button>
+                        </div>
+                      }
+                    </div>
                   </div>
-                  <button type="button" class="btn btn-primary" (click)="envoyer(q, texte)" [disabled]="!texte.trim() || busy()">{{ busy() ? 'Envoi…' : 'Envoyer' }}</button>
                 }
-              }
-              @if (q.je_ne_sais_pas) {
-                <button type="button" class="btn-tertiary" style="align-self:flex-start" (click)="jeNeSaisPas(q)" [disabled]="busy()">Je ne sais pas</button>
-              }
+              </section>
             }
-          }
-        </section>
-      } @else if (e.en_attente_modele && e.etat !== 'synthese') {
-        <section class="card"><p class="lead" role="status">{{ e.intervenant.prenom }} prépare les questions adaptées à votre activité…</p></section>
-      }
+          </div>
+        }
 
-      <!-- 3. Photos de l'activité -->
-      @if (e.etat === 'images' || (e.etat === 'synthese' && e.images.length)) {
-        <section class="card">
-          <h2>Photos de votre activité</h2>
-          <p class="lead">Le système vérifie que chaque photo correspond à votre activité ; il ne vérifie pas son authenticité : vous en répondez.</p>
-          @for (x of exigences(e); track x.code) {
-            <h3>{{ x.code === 'produit' ? 'Vos produits' : 'Votre local (façade ou intérieur)' }}</h3>
-            <p class="hint">
-              {{ x.bilan.retenues }} retenue(s), {{ x.bilan.en_attente }} en attente
-              @if (x.bilan.manquantes) { · <b class="err">{{ x.bilan.manquantes }} manquante(s)</b> }
-            </p>
-            @if (modifiable()) {
-              <label class="upload">
-                <span>Ajouter une photo (JPEG, PNG ou WEBP ; 800 × 600 pixels au moins)</span>
-                <input type="file" accept="image/jpeg,image/png,image/webp" (change)="deposer(x.code, $event)" [disabled]="busy()">
-              </label>
+        @case ('resume') {
+          @let r = e.resume!;
+          <section class="carte" aria-labelledby="t-resume">
+            <ng-container *ngTemplateOutlet="leo; context: { $implicit: e }" />
+            <h1 id="t-resume" class="titre-question">Voici ce que j'ai compris de votre entreprise</h1>
+            @if (r.structure?.synthese?.length) {
+              @for (p of r.structure!.synthese; track $index) { <p>{{ p }}</p> }
+            } @else {
+              <p class="texte-libre">{{ r.texte }}</p>
             }
-            <div class="photos">
-              @for (i of imagesDe(e, x.code); track i.id) {
-                <figure>
-                  <img [src]="i.url" [alt]="i.ce_que_montre || 'Photo envoyée'">
-                  <figcaption>
-                    <b [class]="i.resultat">{{ resultat(i.resultat) }}</b>
-                    @if (i.motif) { <div>{{ i.motif }}</div> }
-                    @if (i.resultat === 'douteuse' && modifiable()) {
-                      <button type="button" class="btn-tertiary" (click)="confirmerImage(i)" [disabled]="busy()">Elle concerne bien mon activité</button>
-                    }
-                    @if (modifiable() && i.resultat !== 'acceptee' && i.resultat !== 'confirmee') {
-                      <button type="button" class="btn-tertiary danger" (click)="retirerImage(i)">Retirer</button>
-                    }
-                  </figcaption>
-                </figure>
+          </section>
+
+          @if (r.structure?.fiche?.length) {
+            <table class="tableau">
+              <caption class="sr-only">Fiche de l'entreprise</caption>
+              <thead><tr><th scope="col">Élément</th><th scope="col">Ce que {{ e.intervenant.prenom }} a retenu</th></tr></thead>
+              <tbody>
+                @for (l of r.structure!.fiche; track l.element) {
+                  <tr>
+                    <th scope="row">{{ l.element }}</th>
+                    <td>
+                      @if (l.statut === 'inconnue' || !l.valeur) { <span class="muet">Non renseigné</span> }
+                      @else {
+                        {{ l.valeur }}
+                        @if (l.statut === 'incomplete') { <span class="badge al">à confirmer</span> }
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+
+          <div class="moitie">
+            <section class="carte" aria-labelledby="t-catalogue">
+              <h2 id="t-catalogue">Votre catalogue</h2>
+              @if (e.catalogue.length) {
+                <dl class="catalogue">
+                  @for (a of e.catalogue; track $index) {
+                    <div class="rang entre">
+                      <dt>{{ a.nom }}@if (a.categorie) { <span class="petit muet"> · {{ a.categorie }}</span> }</dt>
+                      <dd>@if (a.prix) { {{ a.prix }}@if (a.unite) { / {{ a.unite }} } } @else { <span class="muet">Prix non renseigné</span> }</dd>
+                    </div>
+                  }
+                </dl>
+              } @else {
+                <p class="muet">Aucun article ni service saisi.</p>
               }
+            </section>
+            <section class="carte" aria-labelledby="t-confirmer">
+              <h2 id="t-confirmer">À confirmer</h2>
+              @if (r.structure?.a_confirmer?.length) {
+                <ul class="liste">@for (x of r.structure!.a_confirmer; track $index) { <li>{{ x }}</li> }</ul>
+              } @else {
+                <p class="muet">Rien à confirmer.</p>
+              }
+            </section>
+          </div>
+
+          @if (photosRetenues().length) {
+            <section class="carte" aria-labelledby="t-vos-photos">
+              <h2 id="t-vos-photos">Vos photos</h2>
+              <div class="rang">
+                @for (i of photosRetenues(); track i.id) {
+                  <img class="vignette" [src]="i.url" [alt]="i.ce_que_montre || 'Photo de votre activité'" width="112" height="84">
+                }
+              </div>
+            </section>
+          }
+
+          @if (e.raisons_blocage.length) {
+            <div class="msg al" role="status">
+              <app-icone nom="statut-alerte" [taille]="20" />
+              <div class="pile serre">
+                <strong>Le résumé ne peut pas encore être validé</strong>
+                <ul class="liste">@for (x of e.raisons_blocage; track $index) { <li>{{ x }}</li> }</ul>
+              </div>
             </div>
           }
-        </section>
-      }
+          @if (error()) { <div class="msg er" role="alert"><span>{{ error() }}</span></div> }
+          <div class="rang">
+            <button class="btn p" type="button" [disabled]="busy() || e.raisons_blocage.length > 0" (click)="valider()">Valider le résumé</button>
+            <button class="btn" type="button" [disabled]="busy()" (click)="ouvrirCorrections()">Corriger</button>
+          </div>
+        }
 
-      <!-- 4. Résumé à valider -->
-      @if (e.etat === 'synthese' && !e.corrections.length) {
-        <section class="card">
-          <h2>Votre résumé</h2>
-          @if (e.resume; as r) {
-            <div class="resume">{{ r.texte }}</div>
-            <h3>Points à vérifier</h3>
-            <p class="hint">Cochez ce qui est à corriger.</p>
-            <ul class="points">
-              @for (q of e.questions; track q.cle) {
-                <li><label class="check">
-                  <input type="checkbox" [checked]="aCorriger().includes(q.cle)" (change)="basculerCorrection(q.cle)">
-                  <span>{{ q.intitule }}
-                    @if (q.statut === 'incomplete') { <b class="err">incomplet</b> }
-                    @if (q.statut === 'inconnue') { <i class="hint">inconnu</i> }
-                  </span>
-                </label></li>
+        @case ('corrections') {
+          <section class="carte etroite" aria-labelledby="t-corriger">
+            <ng-container *ngTemplateOutlet="leo; context: { $implicit: e }" />
+            <h1 id="t-corriger" class="titre-question">Que faut-il corriger ?</h1>
+            <p class="muet">Cochez les points à reprendre, écrivez ce qui est faux, ou les deux. {{ e.intervenant.prenom }} refera ensuite le résumé.</p>
+            <fieldset class="groupe">
+              <legend class="sr-only">Points à reprendre</legend>
+              @for (p of points(); track p.cle) {
+                <label class="case">
+                  <input type="checkbox" [checked]="aCorriger().includes(p.cle)" (change)="basculerCorrection(p.cle)">
+                  <span>{{ p.libelle }}</span>
+                </label>
               }
-              @for (c of e.connu; track c.cle) {
-                @if (!dejaQuestion(e, c.cle)) {
-                  <li><label class="check">
-                    <input type="checkbox" [checked]="aCorriger().includes(c.cle)" (change)="basculerCorrection(c.cle)">
-                    <span>{{ c.libelle }} : {{ c.texte }}</span>
-                  </label></li>
-                }
-              }
-            </ul>
-            <div class="field">
-              <label for="q-corr">Autre chose à corriger</label>
-              <textarea id="q-corr" [(ngModel)]="texteCorrection" name="correction" rows="2"></textarea>
+            </fieldset>
+            <label class="champ">Ce qui est faux
+              <textarea class="saisie" rows="4" [(ngModel)]="texteCorrection" name="texteCorrection"></textarea>
+            </label>
+            @if (error()) { <div class="msg er" role="alert"><span>{{ error() }}</span></div> }
+            <div class="rang">
+              <button class="btn p" type="button" [disabled]="busy()" (click)="corriger()">Reprendre ces points</button>
+              <button class="btn" type="button" (click)="fermerCorrections()">Revenir au résumé</button>
             </div>
-            @if (e.raisons_blocage.length) {
-              <div class="auth-err" role="alert">Validation impossible pour l’instant :
-                <ul>@for (r of e.raisons_blocage; track r) { <li>{{ r }}</li> }</ul>
-              </div>
-            }
-            @if (modifiable()) {
-              <div class="row">
-                <button type="button" class="btn btn-primary" (click)="valider()" [disabled]="e.raisons_blocage.length > 0 || busy()">Valider le résumé</button>
-                <button type="button" class="btn btn-secondary" (click)="corriger()" [disabled]="(!aCorriger().length && !texteCorrection.trim()) || busy()">Corriger dans une conversation</button>
-              </div>
-            }
-          } @else {
-            <p class="lead" role="status">{{ e.intervenant.prenom }} rédige votre résumé…</p>
-          }
-        </section>
-      }
-
-      @if (e.etat === 'synthese' && e.corrections.length) {
-        <section class="card">
-          <p>{{ e.intervenant.prenom }} reprend dans une conversation les points que vous avez choisis.</p>
-          <a class="btn btn-primary link-btn" routerLink="/conversation">Ouvrir la conversation</a>
-        </section>
-      }
-
-      @if (e.valide) {
-        <div class="auth-ok" role="status">
-          Résumé validé : votre équipe connaît maintenant votre entreprise.
-          <a routerLink="/conversation">Discuter avec l’équipe</a>
-        </div>
+            <p class="petit muet">Pendant les corrections, la conversation avec {{ e.intervenant.prenom }} reste ouverte.
+              <a routerLink="/conversation">Ouvrir la conversation</a></p>
+          </section>
+        }
       }
     }
-  } @else if (!error()) {
-    <p class="lead" role="status">Chargement…</p>
   }
+</main>
 
-  @if (error()) {
-    <div class="auth-err" role="alert">{{ error() }}</div>
-  }
-</div>
+<ng-template #leo let-e>
+  <div class="leo">
+    <img src="/logos/icone-m.png" alt="" width="44" height="44">
+    <div class="pile serre">
+      <span class="nom">{{ e.intervenant.prenom }}</span>
+      <span class="petit muet">{{ e.intervenant.titre }}</span>
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #connuTpl let-e>
+  <aside class="carte connu" aria-labelledby="t-connu">
+    <h2 id="t-connu">Ce que nous savons déjà</h2>
+    @for (c of e.connu; track c.cle) {
+      <div class="pile serre ligne-connu">
+        <div class="rang entre sans-retour">
+          <span class="petit muet">{{ c.libelle }}</span>
+          @if (corrigeable(c.cle) && enEdition() !== c.cle) {
+            <button class="btn t modifier" type="button" [attr.aria-label]="'Modifier : ' + c.libelle" (click)="editer(c)">Modifier</button>
+          }
+        </div>
+        @if (enEdition() === c.cle) {
+          <div class="pile serre">
+            <input class="saisie" [attr.aria-label]="c.libelle" [(ngModel)]="valeurEditee" name="valeurEditee"
+                   [attr.aria-invalid]="erreurConnu() ? true : null" (keydown.escape)="annulerEdition()">
+            @if (erreurConnu()) { <span class="petit erreur" role="alert">{{ erreurConnu() }}</span> }
+            <div class="rang">
+              <button class="btn p" type="button" [disabled]="busy()" (click)="corrigerConnu(c.cle)">Enregistrer</button>
+              <button class="btn" type="button" (click)="annulerEdition()">Annuler</button>
+            </div>
+          </div>
+        } @else {
+          <span>{{ c.texte }}</span>
+        }
+      </div>
+    } @empty {
+      <p class="petit muet">Rien pour l'instant.</p>
+    }
+  </aside>
+</ng-template>

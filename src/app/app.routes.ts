@@ -1,6 +1,6 @@
 import { Routes, UrlMatcher, UrlSegment } from '@angular/router';
 import { authGuard, guestGuard } from './core/guards/auth.guard';
-import { organisationAbsente, organisationRequise, questionnaireRequis } from './core/api/session';
+import { accueilRequis, organisationAbsente, organisationRequise } from './core/api/session';
 import { AuthLayoutComponent } from './features/auth/auth-layout/auth-layout.component';
 import { ShellComponent } from './layout/shell/shell.component';
 
@@ -47,12 +47,13 @@ export const routes: Routes = [
   // Liens reçus par e-mail (adresses écrites par le serveur, MMT_URL_PUBLIQUE + chemin) :
   // ouverts connecté ou non, d'où l'absence de garde. Un parent par chemin, jamais un
   // parent à chemin vide : il capterait aussi « / » et afficherait un cadre vide.
+  // Lien d'inscription : confirme l'adresse et fait choisir le mot de passe.
   { path: 'confirmer-email', component: AuthLayoutComponent, children: [
-      { path: '', title: 'Confirmation', data: { mode: 'inscription' },
-        loadComponent: () => import('./features/auth/lien/lien.component').then(m => m.LienComponent) },
+      { path: '', title: 'Activer votre compte', data: { mode: 'inscription' },
+        loadComponent: () => import('./features/auth/activation/activation.component').then(m => m.ActivationComponent) },
   ] },
   { path: 'confirmer-nouvel-email', component: AuthLayoutComponent, children: [
-      { path: '', title: 'Confirmation', data: { mode: 'changement' },
+      { path: '', title: 'Confirmation',
         loadComponent: () => import('./features/auth/lien/lien.component').then(m => m.LienComponent) },
   ] },
   { path: 'reinitialiser-mot-de-passe', component: AuthLayoutComponent, children: [
@@ -60,21 +61,23 @@ export const routes: Routes = [
         loadComponent: () => import('./features/auth/reset/reset.component').then(m => m.ResetComponent) },
   ] },
   { path: 'activer-compte', component: AuthLayoutComponent, children: [
-      { path: '', title: 'Activer votre compte',
+      { path: '', title: 'Activer votre compte', data: { mode: 'invitation' },
         loadComponent: () => import('./features/auth/activation/activation.component').then(m => m.ActivationComponent) },
   ] },
   { path: 'organisation', title: 'Votre organisation', canActivate: [authGuard, organisationAbsente],
     loadComponent: () => import('./features/organisation/organisation-page.component').then(m => m.OrganisationPageComponent) },
+  // Questionnaire d'accueil : parcours plein écran, sans menu, imposé par accueilRequis.
+  { path: 'questionnaire', title: 'Questionnaire d’accueil', canActivate: [authGuard, organisationRequise],
+    loadComponent: () => import('./features/questionnaire/questionnaire-page.component').then(m => m.QuestionnairePageComponent) },
   {
     path: '',
     component: ShellComponent,
     canActivate: [authGuard, organisationRequise],
+    canActivateChild: [accueilRequis],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'conversation' },
-      { matcher: conversationMatcher, title: 'Conversation', canActivate: [questionnaireRequis],
+      { matcher: conversationMatcher, title: 'Conversation',
         loadComponent: () => import('./features/conversation/conversation-page/conversation-page').then(m => m.ConversationPage) },
-      { path: 'questionnaire', title: 'Questionnaire d’accueil',
-        loadComponent: () => import('./features/questionnaire/questionnaire-page.component').then(m => m.QuestionnairePageComponent) },
       { path: 'veille', title: 'Veille',
         loadComponent: () => import('./features/veille/veille-page/veille-page.component').then(m => m.VeillePageComponent) },
       { path: 'identite', title: 'Identité de marque',
@@ -87,7 +90,35 @@ export const routes: Routes = [
         loadComponent: () => import('./features/restauration/resto-page/resto-page.component').then(m => m.RestoPageComponent) },
       { path: 'contact', title: 'Contact plateforme',
         loadComponent: () => import('./features/contact/contact-page/contact-page.component').then(m => m.ContactPageComponent) },
-      { path: 'dashboard', title: 'Dashboard',
+      { path: 'compte', title: 'Mon compte',
+        loadComponent: () => import('./features/compte/compte-page.component').then(m => m.ComptePageComponent) },
+      { path: 'preferences', title: 'Préférences',
+        loadComponent: () => import('./features/preferences/preferences-page.component').then(m => m.PreferencesPageComponent) },
+      { path: 'documents', title: 'Documents',
+        loadComponent: () => import('./features/documents/documents-page/documents-page.component').then(m => m.DocumentsPageComponent) },
+      { path: 'documents/:id', title: 'Document',
+        loadComponent: () => import('./features/documents/document-page/document-page.component').then(m => m.DocumentPageComponent) },
+      // Publications : les pages pleines d'abord, puis le cadre à onglets, puis le détail
+      // (« creneaux » et « reseaux » ne doivent pas être pris pour un identifiant).
+      { path: 'publications/nouvelle', title: 'Créer une publication',
+        loadComponent: () => import('./features/publications/formulaire/publication-form.component').then(m => m.PublicationFormComponent) },
+      { path: 'publications/:id/modifier', title: 'Modifier la publication',
+        loadComponent: () => import('./features/publications/formulaire/publication-form.component').then(m => m.PublicationFormComponent) },
+      { path: 'publications',
+        loadComponent: () => import('./features/publications/cadre/publications-cadre.component').then(m => m.PublicationsCadreComponent),
+        children: [
+          { path: '', pathMatch: 'full', title: 'Publications',
+            loadComponent: () => import('./features/publications/calendrier/calendrier.component').then(m => m.CalendrierComponent) },
+          { path: 'creneaux', title: 'Créneaux de publication',
+            loadComponent: () => import('./features/publications/creneaux/creneaux.component').then(m => m.CreneauxComponent) },
+          { path: 'reseaux', title: 'Réseaux connectés',
+            loadComponent: () => import('./features/publications/reseaux/reseaux.component').then(m => m.ReseauxComponent) },
+        ] },
+      { path: 'publications/:id', title: 'Publication',
+        loadComponent: () => import('./features/publications/publication/publication-page.component').then(m => m.PublicationPageComponent) },
+      // Adresse de retour de Facebook et TikTok après la connexion, et des alertes par e-mail.
+      { path: 'reseaux', redirectTo: 'publications/reseaux' },
+      { path: 'dashboard', title: 'Tableau de bord',
         loadComponent: () => import('./features/dashboard/dashboard-page/dashboard-page.component').then(m => m.DashboardPageComponent) },
     ]
   },

@@ -1,0 +1,155 @@
+<div><a class="retour" routerLink="/documents"><app-icone nom="action-retour" [taille]="20" />Documents</a></div>
+
+<header class="rang entre entete">
+  <h1>Lire et décider</h1>
+  <app-bouton-theme />
+</header>
+
+@if (message()) {
+  <div class="msg ok" role="status"><app-icone nom="statut-valide" [taille]="20" /><span>{{ message() }}</span></div>
+}
+
+@if (chargement()) {
+  <app-etat-liste etat="chargement" chargement="Chargement du document…" />
+} @else if (erreur()) {
+  <app-etat-liste etat="erreur" [message]="erreur()" texteErreur="Le document n'a pas pu être chargé." (reessayer)="charger()" />
+} @else if (doc(); as d) {
+  <div class="deux">
+    <article class="carte lecture">
+      <h2 class="titre-doc">{{ d.contenu.titre || d.titre }}</h2>
+      @if (d.contenu.sous_titre) { <p class="sous-titre">{{ d.contenu.sous_titre }}</p> }
+      <p class="muet">{{ agent(d.agent) }} · version {{ d.version ?? '–' }} · {{ date(d.modifie_le) }}</p>
+
+      @if (d.en_preparation) {
+        <div class="msg"><app-icone nom="statut-en-cours" [taille]="20" /><span>Une nouvelle version est en préparation.</span></div>
+      } @else if (d.erreur) {
+        <div class="msg er" role="alert"><app-icone nom="statut-echec" [taille]="20" /><span>{{ d.erreur }}</span></div>
+      }
+
+      <div class="corps">
+        @for (s of d.contenu.sections ?? []; track $index) {
+          <h3>{{ s.titre }}</h3>
+          @for (b of s.blocs; track $index) {
+            @switch (b.type) {
+              @case ('texte') {
+                @for (p of paragraphes($any(b).texte); track $index) { <p class="texte">{{ p }}</p> }
+              }
+              @case ('tableau') {
+                @let t = $any(b);
+                @if (t.titre) { <p class="legende">{{ t.titre }}</p> }
+                <div class="defil">
+                  <table class="tableau" [attr.aria-label]="t.titre || null">
+                    <thead><tr>@for (c of t.colonnes; track $index) { <th scope="col">{{ c }}</th> }</tr></thead>
+                    <tbody>
+                      @for (l of t.lignes; track $index) {
+                        <tr>@for (v of l; track $index) { <td>{{ v }}</td> }</tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+              @case ('schema') {
+                @let sc = $any(b);
+                <figure class="schema">
+                  <figcaption>{{ sc.titre }}</figcaption>
+                  <ol class="noeuds">
+                    @for (n of sc.noeuds; track n.id) { <li>{{ n.libelle }}</li> }
+                  </ol>
+                  @if (sc.liens.length) {
+                    <ul class="liens petit muet">
+                      @for (l of sc.liens; track $index) {
+                        <li>{{ noeud(sc, l.de) }} → {{ noeud(sc, l.vers) }}@if (l.libelle) { : {{ l.libelle }} }</li>
+                      }
+                    </ul>
+                  }
+                </figure>
+              }
+              @case ('graphique') {
+                <p class="graphique petit muet"><app-icone nom="module-rapports" [taille]="20" />
+                  <span>{{ $any(b).titre }}@if (serie($any(b))) { ({{ serie($any(b)) }}) } : graphique présent dans le fichier PDF.</span></p>
+              }
+            }
+          }
+        } @empty {
+          <p class="muet">Le contenu de ce document n'est pas encore disponible.</p>
+        }
+      </div>
+    </article>
+
+    <aside class="pile cote">
+      <section class="carte" aria-labelledby="t-decision">
+        <div class="rang entre"><h2 id="t-decision">Votre décision</h2><app-badge-etat domaine="documents" [valeur]="etat()" /></div>
+
+        @if (peutDecider() || peutReviser()) {
+          <div class="pile actions">
+            @if (peutDecider()) {
+              <button type="button" class="btn p" [disabled]="envoi()" (click)="valider()"><app-icone nom="action-valider" [taille]="20" />Valider le document</button>
+            }
+            @if (peutReviser()) {
+              <div class="pile serre">
+                <button type="button" class="btn" [disabled]="envoi()" (click)="ouvrir('revision')">Demander une révision</button>
+                <span class="petit muet centre">{{ restantes() }}</span>
+              </div>
+            }
+            @if (peutDecider()) {
+              <button type="button" class="btn d" [disabled]="envoi()" (click)="ouvrir('refus')">Refuser</button>
+            }
+          </div>
+        }
+        @if (enAttente()) {
+          <div class="msg petit"><app-icone nom="statut-alerte" [taille]="20" /><span>En attente de validation par un responsable.</span></div>
+        }
+        @if (d.etat === 'refuse' && d.motif_refus) { <p class="petit">Motif : {{ d.motif_refus }}</p> }
+        @if (revisionEnvoyee(); as c) {
+          <div class="pile serre">
+            <p>Votre demande de révision est partie dans la conversation.</p>
+            <a class="lien" [routerLink]="['/conversation', c]">Voir la conversation</a>
+          </div>
+        }
+        @if (erreurAction() && !fenetre()) { <div class="msg er" role="alert"><span>{{ erreurAction() }}</span></div> }
+        @if (d.telechargeable) {
+          <button type="button" class="btn t telecharger" (click)="telecharger()"><app-icone nom="action-telecharger" [taille]="20" />Télécharger</button>
+        }
+        <a class="lien" [routerLink]="['/conversation', d.conversation_id]">Voir la conversation d'origine</a>
+      </section>
+
+      <section class="carte" aria-labelledby="t-details">
+        <h2 id="t-details">Détails</h2>
+        <dl class="infos">
+          <dt>Nature</dt><dd>{{ nature(d) }}</dd>
+          <dt>Agent auteur</dt><dd>{{ agent(d.agent) }}</dd>
+          <dt>Version</dt><dd>{{ d.version ?? '–' }}</dd>
+          <dt>Format</dt><dd>{{ format(d) }}</dd>
+          <dt>Créé le</dt><dd>{{ date(d.cree_le) }}</dd>
+          <dt>Modifié le</dt><dd>{{ date(d.modifie_le) }}</dd>
+        </dl>
+      </section>
+    </aside>
+  </div>
+}
+
+@if (fenetre(); as f) {
+  <div class="voile">
+    <div class="dialogue" role="dialog" aria-modal="true" aria-labelledby="t-fenetre" aria-describedby="x-fenetre">
+      @if (f === 'refus') {
+        <h2 id="t-fenetre">Refuser ce document</h2>
+        <p id="x-fenetre">Votre motif aide l'équipe à corriger le tir.</p>
+      } @else {
+        <h2 id="t-fenetre">Demander une révision</h2>
+        <p id="x-fenetre">Votre demande part dans la conversation avec l'équipe.</p>
+      }
+      <label class="champ">{{ f === 'refus' ? 'Motif du refus (obligatoire)' : 'Que faut-il changer ?' }}
+        <textarea class="saisie" rows="4" name="texte" [ngModel]="texte()" (ngModelChange)="texte.set($event)" [attr.maxlength]="f === 'refus' ? 500 : 3000" autofocus></textarea>
+      </label>
+      @if (erreurAction()) { <div class="msg er" role="alert"><span>{{ erreurAction() }}</span></div> }
+      <div class="rang plein">
+        @if (f === 'refus') {
+          <button type="button" class="btn d" [disabled]="envoi() || texte().trim().length < 3" (click)="confirmer()">Refuser le document</button>
+        } @else {
+          <button type="button" class="btn p" [disabled]="envoi() || texte().trim().length < 3" (click)="confirmer()">Envoyer la demande</button>
+        }
+        <button type="button" class="btn" [disabled]="envoi()" (click)="fermer()">Annuler</button>
+      </div>
+    </div>
+  </div>
+}

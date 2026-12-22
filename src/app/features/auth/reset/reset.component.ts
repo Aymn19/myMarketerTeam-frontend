@@ -12,7 +12,7 @@ export const memesMotsDePasse = (g: AbstractControl): ValidationErrors | null =>
   imports: [ReactiveFormsModule, RouterLink],
   template: `
     <form class="auth-card wide" [formGroup]="form" (ngSubmit)="submit()">
-      <span class="auth-brand">myMarketerTeam</span>
+      <img class="auth-logo seul-clair" src="/logos/logo-couleur-slogan.png" alt="myMarketerTeam, une équipe marketing à votre service" width="240" height="52"><img class="auth-logo seul-sombre" src="/logos/logo-clair-slogan.png" alt="myMarketerTeam, une équipe marketing à votre service" width="240" height="54">
       <h1>Nouveau mot de passe</h1>
       @if (fait()) {
         <div class="auth-ok" role="status">Votre mot de passe est changé : connectez-vous avec le nouveau.</div>

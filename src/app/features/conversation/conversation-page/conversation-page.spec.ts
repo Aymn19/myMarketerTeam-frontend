@@ -4,6 +4,8 @@ import { vi } from 'vitest';
 
 import { MessageDiscussion } from '../../../core/api/modeles';
 import { ConversationService } from '../../../core/services/conversation.service';
+import { Session } from '../../../core/api/session';
+import { profil } from '../../../testing/profil';
 import { ConversationPage } from './conversation-page';
 
 const message = (m: Partial<MessageDiscussion> & { contenu?: MessageDiscussion['contenu'] }): MessageDiscussion => ({
@@ -53,11 +55,11 @@ describe('ConversationPage', () => {
       contenu: {
         activite: [{ type: 'action', demandeur: 'superviseur', executant: null, capacite: null, objectif: '', statut: 'terminee',
           motif: null, resultat: null, sources: [], navigation: nav('identite_marque') }],
-        refus: { code: 'droits', message: 'Non', navigation: nav('publications') },
+        refus: { code: 'droits', message: 'Non', navigation: nav('page_inconnue') },
       },
     });
     const pages = component.navigations(m);
-    expect(pages.map(n => n.page_id)).toEqual(['identite_marque', 'publications']);
+    expect(pages.map(n => n.page_id)).toEqual(['identite_marque', 'page_inconnue']);
     expect(component.pageAvailable(pages[0])).toBe(true);
     expect(component.pageAvailable(pages[1])).toBe(false);
   });
@@ -166,5 +168,46 @@ describe('ConversationPage', () => {
     expect(component.playing()).toBe('m2');
     expect(lecture).toHaveBeenCalledTimes(1);
     vi.restoreAllMocks();
+  });
+  describe('selon l’offre et le rôle', () => {
+    const nav = (page_id: string) => ({ page_id, titre: page_id, mode: 'bouton' as const, ancre: null, contexte_id: null, pour: null });
+    const texte = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    it('lecteur : la saisie est remplacée par une phrase, les choix sont désactivés', () => {
+      TestBed.inject(Session).profil.set(profil({ titre: 'lecteur', role_systeme: 'collaborateur', permissions: ['agents:lire'] }));
+      fixture.componentRef.setInput('id', 'c1');
+      fixture.detectChanges();
+      component.messages.set([message({ contenu: { texte: 'Que faire ?', qcm: { question: 'Que faire ?', choix: ['Publier'], autre: true } } })]);
+      fixture.detectChanges();
+      expect(component.lectureSeule()).toBe(true);
+      expect(texte()).toContain('Votre accès permet de lire les échanges.');
+      expect(fixture.nativeElement.querySelector('.composer')).toBeNull();
+      const choix = [...fixture.nativeElement.querySelectorAll('.qcm .chip')] as HTMLButtonElement[];
+      expect(choix.length).toBe(2);
+      expect(choix.every(b => b.disabled)).toBe(true);
+    });
+
+    it('administrateur : saisie, bandeau avec l’e-mail et l’offre, images restantes du jour', () => {
+      TestBed.inject(Session).profil.set(profil({ email: 'camille@exemple.fr', offre_choisie: 'standard' }));
+      component.limits.set({ creations: { utilisees: 3, limite: 10 }, modifications: { utilisees: 25, limite: 20 } });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.composer')).toBeTruthy();
+      expect(texte()).toContain('camille@exemple.fr · Offre Standard');
+      expect(texte()).toContain('Images aujourd’hui : 7 créations et 0 retouche restantes.');
+    });
+
+    it('pages proposées : ouvertes, hors offre, hors droits ou pas encore livrées', () => {
+      const session = TestBed.inject(Session);
+      session.profil.set(profil({ offre_choisie: 'free' }));
+      expect(component.pageState(nav('identite_marque'))).toBe('ouvrir');
+      expect(component.pageState(nav('questionnaire'))).toBe('ouvrir');
+      expect(component.pageState(nav('sauvegardes'))).toBe('offre');
+      expect(component.pageState(nav('documents'))).toBe('ouvrir');
+      expect(component.pageState(nav('comptes_ia'))).toBe('absente');
+      expect(component.pageState(nav('page_inconnue'))).toBe('absente');
+      session.profil.set(profil({ role_systeme: 'collaborateur', titre: 'analyste', permissions: ['agents:lire', 'agents:utiliser'] }));
+      expect(component.pageState(nav('collaborateurs'))).toBe('droit');
+      expect(component.pageState(nav('sauvegardes'))).toBe('droit');
+    });
   });
 });

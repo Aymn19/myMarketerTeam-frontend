@@ -1,0 +1,87 @@
+<app-entete-page titre="Mon compte" />
+
+@if (message()) {
+  <div class="msg ok" role="status"><app-icone nom="statut-valide" [taille]="20" /><span>{{ message() }}</span></div>
+}
+
+<div class="deux">
+  <div class="pile colonne">
+    <section class="carte" aria-labelledby="t-profil">
+      <h2 id="t-profil">Profil</h2>
+      <div class="champs">
+        <label class="champ">Prénom
+          <input class="saisie" name="prenom" autocomplete="given-name" [(ngModel)]="prenom"
+                 [attr.aria-invalid]="erreursProfil().champs['prenom'] ? true : null" aria-describedby="err-prenom">
+          @if (erreursProfil().champs['prenom']) { <span class="err" id="err-prenom">{{ erreursProfil().champs['prenom'] }}</span> }
+        </label>
+        <label class="champ">Nom
+          <input class="saisie" name="nom" autocomplete="family-name" [(ngModel)]="nom"
+                 [attr.aria-invalid]="erreursProfil().champs['nom'] ? true : null" aria-describedby="err-nom">
+          @if (erreursProfil().champs['nom']) { <span class="err" id="err-nom">{{ erreursProfil().champs['nom'] }}</span> }
+        </label>
+        <label class="champ">Téléphone
+          <input class="saisie" name="telephone" type="tel" autocomplete="tel" [(ngModel)]="telephone"
+                 [attr.aria-invalid]="erreursProfil().champs['telephone'] ? true : null" aria-describedby="err-tel">
+          @if (erreursProfil().champs['telephone']) { <span class="err" id="err-tel">{{ erreursProfil().champs['telephone'] }}</span> }
+        </label>
+      </div>
+      @if (erreursProfil().message) { <div class="msg er" role="alert"><span>{{ erreursProfil().message }}</span></div> }
+      <div class="rang"><button class="btn p" type="button" [disabled]="enregistrement()" (click)="enregistrerProfil()">Enregistrer le profil</button></div>
+    </section>
+
+    <section class="carte" aria-labelledby="t-mdp">
+      <h2 id="t-mdp">Mot de passe</h2>
+      <div class="champs">
+        <label class="champ">Ancien mot de passe
+          <input class="saisie" name="ancien" type="password" autocomplete="current-password" [(ngModel)]="ancien"
+                 [attr.aria-invalid]="erreursMdp().champs['ancien_mot_de_passe'] ? true : null" aria-describedby="err-ancien">
+          @if (erreursMdp().champs['ancien_mot_de_passe']) { <span class="err" id="err-ancien">{{ erreursMdp().champs['ancien_mot_de_passe'] }}</span> }
+        </label>
+        <label class="champ">Nouveau mot de passe
+          <input class="saisie" name="nouveau" type="password" autocomplete="new-password" [(ngModel)]="nouveau"
+                 [attr.aria-invalid]="erreursMdp().champs['nouveau_mot_de_passe'] ? true : null" aria-describedby="aide-nouveau">
+          @if (erreursMdp().champs['nouveau_mot_de_passe']) { <span class="err" id="aide-nouveau">{{ erreursMdp().champs['nouveau_mot_de_passe'] }}</span> }
+          @else { <span class="petit muet aide" id="aide-nouveau">{{ minimum }} caractères minimum</span> }
+        </label>
+      </div>
+      @if (erreursMdp().message) { <div class="msg er" role="alert"><span>{{ erreursMdp().message }}</span></div> }
+      <div class="rang"><button class="btn" type="button" [disabled]="changementMdp()" (click)="changerMotDePasse()">Changer le mot de passe</button></div>
+    </section>
+
+    <section class="carte" aria-labelledby="t-email">
+      <h2 id="t-email">Adresse e-mail</h2>
+      <p class="muet">Votre adresse actuelle reste active jusqu'à l'ouverture du lien envoyé à la nouvelle.</p>
+      <div class="champs">
+        <label class="champ">Nouvelle adresse
+          <input class="saisie" name="nouvelEmail" type="email" autocomplete="email" [(ngModel)]="nouvelEmail"
+                 [attr.aria-invalid]="erreursEmail().champs['nouvel_email'] ? true : null" aria-describedby="err-nouvel">
+          @if (erreursEmail().champs['nouvel_email']) { <span class="err" id="err-nouvel">{{ erreursEmail().champs['nouvel_email'] }}</span> }
+        </label>
+        <label class="champ">Mot de passe actuel
+          <input class="saisie" name="motDePasseEmail" type="password" autocomplete="current-password" [(ngModel)]="motDePasseEmail"
+                 [attr.aria-invalid]="erreursEmail().champs['mot_de_passe'] ? true : null" aria-describedby="err-mdp-email">
+          @if (erreursEmail().champs['mot_de_passe']) { <span class="err" id="err-mdp-email">{{ erreursEmail().champs['mot_de_passe'] }}</span> }
+        </label>
+      </div>
+      @if (erreursEmail().message) { <div class="msg er" role="alert"><span>{{ erreursEmail().message }}</span></div> }
+      @if (emailEnvoye()) {
+        <div class="msg ok" role="status"><app-icone nom="statut-valide" [taille]="20" /><span>Ouvrez le lien envoyé à la nouvelle adresse.</span></div>
+      }
+      <div class="rang"><button class="btn" type="button" [disabled]="changementEmail()" (click)="changerEmail()">Changer d'adresse</button></div>
+    </section>
+  </div>
+
+  <aside class="carte" aria-labelledby="t-org">
+    <h2 id="t-org">Votre organisation</h2>
+    @if (profil(); as p) {
+      <dl class="infos-compte">
+        <div><dt>E-mail</dt><dd>{{ p.email }}</dd></div>
+        <div><dt>Organisation</dt><dd>{{ p.nom_organisation || '—' }}</dd></div>
+        <div><dt>Rôle</dt><dd>{{ role() }}</dd></div>
+        <div><dt>Titre</dt><dd>{{ titre() }}</dd></div>
+        <div><dt>Offre</dt><dd>{{ droits.libelleOffre() }}</dd></div>
+      </dl>
+    }
+    @if (adresseOffres) { <a [href]="adresseOffres">Voir les offres</a> }
+  </aside>
+</div>

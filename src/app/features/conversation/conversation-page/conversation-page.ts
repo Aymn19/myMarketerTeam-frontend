@@ -1,5 +1,6 @@
 import { HttpClient, HttpEventType } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 import { Subscription, firstValueFrom } from 'rxjs';
 import { Api, lireErreur } from '../../../core/api/api';
@@ -7,6 +8,8 @@ import {
   ActiviteAgent, CharteLogo, CouvertureVeille, ETAPES_EN_COURS, FichierDepose, LimitesImages,
   MessageDiscussion, NavigationAgent, PhotoJointe, PieceJointe, SuiviTache,
 } from '../../../core/api/modeles';
+import { Droits } from '../../../core/droits';
+import { PAGES_AGENT, pageLivree } from '../../../core/pages';
 import { AuthService } from '../../../core/services/auth.service';
 import { ConversationService, NouveauMessage } from '../../../core/services/conversation.service';
 import { ToastService } from '../../../core/services/toast.service';
@@ -28,17 +31,6 @@ const ATTENTE_VOIX_MS = 30000;         // dialogue : sans voix 30 s après la r�
 const ATTENTE_LONGUE_MS = 3 * 60 * 1000;
 const AVIS_ATTENTE_LONGUE = 'Ce travail peut prendre encore plusieurs minutes. Vous recevrez un e-mail dès qu’il sera terminé : vous pouvez quitter la page.';
 
-/** Pages que l'équipe peut proposer d'ouvrir (page_id du serveur → route de cette interface). */
-const PAGES: Record<string, string> = {
-  identite_marque: '/identite',
-  collaborateurs: '/collaborateurs',
-  contact: '/contact',
-  sauvegardes: '/restauration',
-  consommation: '/consommation',
-  discussion: '/conversation',
-  accueil: '/conversation',
-};
-
 const ACTIONS_AGENT: Record<string, string> = {
   demander_image: 'a demandé une image',
   preparer_publication: 'a préparé une publication',
@@ -57,9 +49,15 @@ interface Envoi {
   abonnement?: Subscription;
 }
 
+import { BoutonThemeComponent } from '../../../shared/bouton-theme/bouton-theme.component';
+import { LosangeComponent } from '../../../shared/losange/losange.component';
+
+/** Ce que la conversation peut dire d'une page proposée par l'équipe. */
+export type EtatPage = 'ouvrir' | 'absente' | 'offre' | 'droit';
+
 @Component({
   selector: 'app-conversation-page',
-  imports: [BoutonLecture, CarteCharte, LectureAuto, DetailEtude, TexteRiche, ValidationUrgente, Visionneuse],
+  imports: [NgTemplateOutlet, BoutonThemeComponent, LosangeComponent, BoutonLecture, CarteCharte, LectureAuto, DetailEtude, TexteRiche, ValidationUrgente, Visionneuse],
   templateUrl: './conversation-page.html',
   styleUrl: './conversation-page.scss',
 })
@@ -70,6 +68,7 @@ export class ConversationPage {
   private auth = inject(AuthService);
   private toast = inject(ToastService);
   conv = inject(ConversationService);
+  readonly droits = inject(Droits);
 
   /** Paramètre de route « :id » (absent pour une nouvelle conversation). */
   id = input<string>();
@@ -138,6 +137,9 @@ export class ConversationPage {
   hasConversation = computed(() => !!this.id());
   title = computed(() => this.conv.conversations().find(c => c.id === this.id())?.titre || 'Nouvelle conversation');
   firstName = computed(() => this.auth.firstName());
+  email = computed(() => this.droits.profil()?.email ?? '');
+  /** Lecteur (sans `agents:utiliser`) : la conversation se lit, la saisie est remplacée par une phrase. */
+  lectureSeule = computed(() => !!this.droits.profil() && !this.droits.ecrire());
 
   thinking = computed(() => this.messages().some(m => this.inProgress(m)));
   uploading = computed(() => this.uploads().some(u => u.etat === 'envoi'));
@@ -355,6 +357,11 @@ export class ConversationPage {
     return this.conv.agent(code)?.titre ?? '';
   }
 
+  /** Images restantes aujourd'hui (jamais négatif). */
+  restantes(l: { utilisees: number; limite: number }) {
+    return Math.max(0, l.limite - l.utilisees);
+  }
+
   agentColor(code: string | null) {
     return this.conv.agent(code)?.couleur ?? null;
   }
@@ -452,15 +459,25 @@ export class ConversationPage {
     return refus ? [...liste, refus] : liste;
   }
 
+  /** Page proposée : à ouvrir, pas encore dans cette interface, hors de l'offre, ou hors des droits. */
+  pageState(n: NavigationAgent): EtatPage {
+    const page = PAGES_AGENT[n.page_id];
+    if (!page || !pageLivree(page.chemin)) return 'absente';
+    if (!this.droits.profil()) return 'ouvrir';
+    if (page.offres && !page.offres.includes(this.droits.offre())) return 'offre';
+    if ((page.droit && !this.droits.peut(page.droit)) || (page.administrateur && !this.droits.administrateur())) return 'droit';
+    return 'ouvrir';
+  }
+
   pageAvailable(n: NavigationAgent) {
-    return n.page_id in PAGES;
+    return this.pageState(n) === 'ouvrir';
   }
 
   openPage(n: NavigationAgent) {
-    const chemin = PAGES[n.page_id];
-    if (!chemin) return;
+    const page = PAGES_AGENT[n.page_id];
+    if (!page || !this.pageAvailable(n)) return;
     const params = n.ancre && n.contexte_id ? { [n.ancre]: n.contexte_id } : {};
-    void this.router.navigate([chemin], { queryParams: params });
+    void this.router.navigate(['/' + page.chemin], { queryParams: params });
   }
 
   time(iso: string) {

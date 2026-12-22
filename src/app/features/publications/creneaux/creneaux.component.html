@@ -1,0 +1,93 @@
+@if (message()) {
+  <div class="msg ok" role="status"><app-icone nom="statut-valide" [taille]="20" /><span>{{ message() }}</span></div>
+}
+@if (erreurAction() && !saisie()) { <div class="msg er" role="alert"><span>{{ erreurAction() }}</span></div> }
+
+@if (chargement()) {
+  <app-etat-liste etat="chargement" chargement="Chargement des créneaux…" />
+} @else if (erreur()) {
+  <app-etat-liste etat="erreur" [message]="erreur()" texteErreur="Les créneaux n'ont pas pu être chargés." (reessayer)="charger()" />
+} @else {
+  <div class="reseaux">
+    @for (r of reseaux(); track r.reseau) {
+      <section class="carte" [attr.aria-labelledby]="'t-' + r.reseau">
+        <div class="rang entre">
+          <h2 [id]="'t-' + r.reseau">{{ nomReseau(r.reseau) }}</h2>
+          @if (droits.validerPublications()) {
+            <button type="button" class="btn" (click)="ouvrir(r.reseau)">Modifier<span class="sr-only"> les créneaux {{ nomReseau(r.reseau) }}</span></button>
+          }
+        </div>
+        <div class="pile serre-8">
+          <span class="petit muet">Créneaux en vigueur · {{ r.origine === 'strategie' ? 'proposés par l’équipe' : 'par défaut' }}</span>
+          <div class="rang serre-8">
+            @for (c of r.creneaux; track $index) { <span class="creneau">{{ libelle(c) }}</span> }
+            @if (!r.creneaux.length) { <span class="muet">Aucun créneau</span> }
+          </div>
+        </div>
+        <p><span class="muet">Prochain créneau :</span>&ngsp;<span class="fort">{{ r.prochain ? prochain(r.prochain) : 'aucun pour le moment' }}</span></p>
+      </section>
+    }
+  </div>
+
+  <section class="carte" aria-labelledby="t-propositions">
+    <h2 id="t-propositions">Propositions</h2>
+    <p class="muet">Un créneau proposé ne remplace le vôtre qu'après votre accord.</p>
+    @if (!propositions().length) {
+      <p class="muet vide">Aucune proposition en attente.</p>
+    } @else {
+      <ul class="propositions">
+        @for (p of propositions(); track p.id) {
+          <li class="rang entre">
+            <div class="pile serre-8">
+              <div class="rang serre-8"><span class="badge">{{ nomReseau(p.reseau) }}</span><span class="petit muet">{{ auteur(p) }}</span></div>
+              <span class="fort">{{ resume(p.creneaux) }}</span>
+            </div>
+            @if (p.statut === 'propose') {
+              @if (droits.validerPublications()) {
+                <div class="rang serre-8">
+                  <button type="button" class="btn" [disabled]="envoi()" (click)="decider(p, 'valider')">Accepter</button>
+                  <button type="button" class="btn t" [disabled]="envoi()" (click)="decider(p, 'refuser')">Refuser</button>
+                </div>
+              } @else {
+                <span class="petit muet">En attente d'un responsable</span>
+              }
+            } @else {
+              <app-badge-etat domaine="creneaux" [valeur]="p.statut" />
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+}
+
+@if (saisie(); as r) {
+  <div class="voile">
+    <div class="dialogue large" role="dialog" aria-modal="true" aria-labelledby="t-saisie">
+      <h2 id="t-saisie">Créneaux {{ nomReseau(r) }}</h2>
+      @for (l of lignes(); track $index; let i = $index) {
+        <div class="ligne pile serre-8">
+          <div class="rang serre-8" role="group" [attr.aria-label]="'Jours du créneau ' + (i + 1)">
+            @for (j of jours; track $index; let k = $index) {
+              <button type="button" class="puce jour" [attr.aria-pressed]="l.jours[k]" [attr.aria-label]="j" (click)="basculerJour(i, k)">{{ j.slice(0, 3) }}</button>
+            }
+          </div>
+          <div class="rang serre-8 bas">
+            <label class="champ heure">Heure
+              <input class="saisie" type="time" [value]="l.heure" (change)="regler(i, $any($event.target).value)">
+            </label>
+            @if (lignes().length > 1) { <button type="button" class="btn t" (click)="retirer(i)">Retirer</button> }
+          </div>
+        </div>
+      }
+      @if (lignes().length < 10) {
+        <button type="button" class="btn t debut" (click)="ajouter()"><app-icone nom="action-ajouter" [taille]="20" />Ajouter un créneau</button>
+      }
+      @if (erreurAction()) { <div class="msg er" role="alert"><span>{{ erreurAction() }}</span></div> }
+      <div class="rang plein">
+        <button type="button" class="btn p" [disabled]="envoi()" (click)="enregistrer()">Enregistrer les créneaux</button>
+        <button type="button" class="btn" [disabled]="envoi()" (click)="fermer()">Annuler</button>
+      </div>
+    </div>
+  </div>
+}

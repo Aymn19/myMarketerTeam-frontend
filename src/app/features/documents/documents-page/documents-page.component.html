@@ -1,0 +1,96 @@
+<app-entete-page titre="Documents" intro="Études, stratégies et rapports préparés par votre équipe.">
+  @if (droits.ecrire()) {
+    <a class="btn p" routerLink="/conversation"><app-icone nom="action-ajouter" [taille]="20" />Demander un document</a>
+  }
+</app-entete-page>
+
+@switch (bandeau()) {
+  @case ('texte') {
+    <div class="msg bandeau-offre">
+      <app-icone nom="statut-information" [taille]="20" />
+      <span class="grand">Vos documents sont livrés en texte (Markdown). L'offre Standard les produit en PDF.</span>
+      @if (adresseOffres) { <a [href]="adresseOffres">Comparer les offres</a> }
+    </div>
+  }
+  @case ('compteur') {
+    @let q = quota()!;
+    <section class="carte bloc-quota" aria-label="Quota du mois">
+      <div class="rang entre">
+        <span><span class="fort">{{ q.utilises }} PDF utilisés sur {{ q.limite }}</span><span class="muet">&ngsp;ce mois-ci</span></span>
+        @if (epuise() && offreSuperieure() && adresseOffres) {
+          <a [href]="adresseOffres">Passer à l'offre {{ offreSuperieure() }}</a>
+        }
+      </div>
+      <div class="jauge" role="img" [attr.aria-label]="q.utilises + ' PDF utilisés sur ' + q.limite"><span [style.width.%]="largeur()"></span></div>
+      @if (epuise()) {
+        <p class="petit">Vous ne pouvez plus créer de PDF ce mois-ci. Vous pouvez encore demander une révision d'un document existant.</p>
+      }
+    </section>
+  }
+}
+
+@if (chargement()) {
+  <app-etat-liste etat="chargement" chargement="Chargement des documents…" />
+} @else if (erreur()) {
+  <app-etat-liste etat="erreur" [message]="erreur()" texteErreur="Les documents n'ont pas pu être chargés." (reessayer)="charger()" />
+} @else if (!documents().length) {
+  <app-etat-liste etat="vide" icone="ui-documents" titreVide="Aucun document pour le moment"
+                  texteVide="Demandez une étude, une stratégie ou un rapport à votre équipe : il apparaîtra ici.">
+    @if (droits.ecrire()) { <a class="btn" routerLink="/conversation">Demander un document</a> }
+  </app-etat-liste>
+} @else {
+  <div class="rang filtres" role="group" aria-label="Filtrer par état">
+    @for (f of filtres; track f.valeur) {
+      <button type="button" class="puce" [attr.aria-pressed]="filtre() === f.valeur" (click)="filtre.set(f.valeur)">{{ f.nom }}</button>
+    }
+  </div>
+
+  @if (!visibles().length) {
+    <p class="muet" role="status">Aucun document dans cet état.</p>
+  } @else {
+    <div class="defil bureau">
+      <table class="tableau">
+        <thead>
+          <tr>
+            <th scope="col" class="c-titre">Titre</th><th scope="col">Nature</th><th scope="col">Agent auteur</th>
+            <th scope="col">État</th><th scope="col">Version</th><th scope="col">Format</th>
+            <th scope="col">Créé le</th><th scope="col">Modifié le</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of visibles(); track d.id) {
+            <tr>
+              <th scope="row">
+                <a [routerLink]="['/documents', d.id]">{{ d.titre }}</a>
+                @if (note(d)) { <span class="petit note">{{ note(d) }}</span> }
+              </th>
+              <td>{{ nature(d) }}</td>
+              <td>{{ agent(d) }}</td>
+              <td><app-badge-etat domaine="documents" [valeur]="etat(d)" /></td>
+              <td>{{ d.version ?? '–' }}</td>
+              <td>{{ format(d) }}</td>
+              <td>{{ date(d.cree_le) }}</td>
+              <td>{{ date(d.modifie_le) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="mobile cartes">
+      @for (d of visibles(); track d.id) {
+        <li>
+          <a class="carte doc" [routerLink]="['/documents', d.id]">
+            <span class="rang entre">
+              <span class="petit muet">{{ nature(d) }} · {{ format(d) }} · version {{ d.version ?? '–' }}</span>
+              <app-badge-etat domaine="documents" [valeur]="etat(d)" />
+            </span>
+            <span class="titre-doc">{{ d.titre }}</span>
+            @if (note(d)) { <span class="petit note">{{ note(d) }}</span> }
+            <span class="petit muet">{{ agent(d) }} · créé le {{ date(d.cree_le) }}, modifié le {{ date(d.modifie_le) }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+  }
+}

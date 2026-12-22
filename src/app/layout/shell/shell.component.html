@@ -1,92 +1,101 @@
-<aside class="sidebar">
-  <div class="side-top">
-    <div class="block"><strong>myMarketerTeam</strong><small>Une équipe marketing<br>à votre service</small></div>
-    @if (auth.organisation()) {
-      <div class="block"><strong>{{ auth.organisation() | uppercase }}</strong><small>{{ auth.roleLabel() }}</small></div>
-    }
-    <nav class="nav">
-      <a routerLink="dashboard" routerLinkActive="active">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path [attr.d]="dashboardIcon" />
-        </svg>Dashboard
-      </a>
-
-      <a routerLink="conversation" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path [attr.d]="newChatIcon" />
-        </svg>Nouvelle conversation
-      </a>
-    </nav>
-
-    <!-- Historique des conversations, façon Claude -->
-    <section class="recents" aria-labelledby="recents-title">
-      <h2 id="recents-title" class="recents-title">Récents</h2>
-      @for (g of conv.groups(); track g.label) {
-        <div class="recents-group">
-          <h3 class="recents-label">{{ g.label }}</h3>
-          <ul>
-            @for (c of g.items; track c.id) {
-              <li class="chat-item">
-                <a class="chat-link" [routerLink]="['/conversation', c.id]" routerLinkActive="active" [title]="c.titre">
-                  <span class="chat-title">{{ c.titre || 'Nouvelle conversation' }}</span>
-                  @if (conv.pending().has(c.id)) { <span class="chat-busy" aria-label="Réponse en cours"></span> }
-                </a>
-              </li>
-            }
-          </ul>
-        </div>
-      } @empty {
-        <p class="recents-empty">{{ conv.loaded() ? 'Vos conversations apparaîtront ici.' : 'Chargement…' }}</p>
-      }
-    </section>
+<aside class="barre">
+  <!-- Mobile : bandeau avec l'icône, le nom et le bouton du menu -->
+  <div class="haut-mobile">
+    <img src="/logos/icone-m.png" alt="" width="40" height="40">
+    <span class="nom-mobile">myMarketerTeam</span>
+    <button type="button" class="nav bouton-menu" [attr.aria-label]="menuOuvert() ? 'Fermer le menu' : 'Ouvrir le menu'"
+            [attr.aria-expanded]="menuOuvert()" aria-controls="corps-menu" (click)="menuOuvert.set(!menuOuvert())">
+      <app-icone [nom]="menuOuvert() ? 'action-fermer' : 'action-menu'" />
+    </button>
   </div>
 
-  <nav class="nav nav-bottom" aria-label="Paramètres">
-    <button type="button"
-            [class.active]="inSettings() && !settingsOpen()"
-            [attr.aria-expanded]="settingsOpen()"
-            aria-controls="menu-parametres"
-            (click)="toggleSettings()">
-      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path [attr.d]="settingsIcon" />
-      </svg>
-      <span class="grow">Paramètres</span>
-      <svg class="chevron" [class.open]="settingsOpen()" viewBox="0 0 24 24" fill="none"
-           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-           aria-hidden="true">
-        <path d="M6 9l6 6 6-6" />
-      </svg>
-    </button>
+  <img class="logo-large" src="/logos/logo-clair-slogan.png" alt="myMarketerTeam, une équipe marketing à votre service">
 
-    @if (settingsOpen()) {
-      <div class="submenu" id="menu-parametres">
-        @for (n of settings; track n.path) {
-          <a [routerLink]="n.path" routerLinkActive="active">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path [attr.d]="n.icon" />
-            </svg>{{ n.label }}
-          </a>
-        }
+  <div class="corps-menu" id="corps-menu" [attr.data-ouvert]="menuOuvert() ? 'oui' : 'non'">
+    @if (auth.organisation()) {
+      <div class="organisation">
+        <span class="nom-org">{{ auth.organisation() }}</span>
+        <span class="petit role">{{ droits.libelleRole() }}</span>
       </div>
     }
-  </nav>
 
-  <div class="account">
-    <span class="plan">OFFRE {{ plan.label() | uppercase }}</span>
-    <span class="name">{{ auth.displayName() }}</span>
-    <span class="role">{{ auth.profil()?.email }}</span>
-    <button type="button" class="logout" (click)="logout()">Se déconnecter</button>
+    <nav aria-label="Menu principal" class="groupe">
+      <a class="nav" routerLink="/dashboard" routerLinkActive="ici" ariaCurrentWhenActive="page">
+        <app-icone nom="module-tableau-de-bord" />Tableau de bord
+      </a>
+      @if (droits.ecrire()) {
+        <a class="nav" routerLink="/conversation" routerLinkActive="ici" ariaCurrentWhenActive="page"
+           [routerLinkActiveOptions]="{ exact: true }">
+          <app-icone nom="action-ajouter" />Nouvelle conversation
+        </a>
+      }
+    </nav>
+
+    <section aria-labelledby="recents-titre" class="groupe recents">
+      <div class="recents-tete">
+        <span id="recents-titre" class="recents-titre">Récents</span>
+        <span class="recents-periode">7 derniers jours</span>
+      </div>
+      @for (c of conv.recentes(); track c.id) {
+        <a class="nav recent" [routerLink]="['/conversation', c.id]" routerLinkActive="ici" ariaCurrentWhenActive="page" [title]="c.titre">
+          <span class="recent-titre">{{ c.titre || 'Nouvelle conversation' }}</span>
+          @if (conv.pending().has(c.id)) { <span class="occupe" aria-label="Réponse en cours"></span> }
+        </a>
+      } @empty {
+        <p class="recents-vide">{{ conv.loaded() ? 'Vos conversations des 7 derniers jours apparaîtront ici.' : 'Chargement…' }}</p>
+      }
+      @if (conv.anciennes().length) {
+        <button type="button" class="nav plus" [attr.aria-expanded]="anciennesOuvertes()" (click)="anciennesOuvertes.set(!anciennesOuvertes())">
+          {{ anciennesOuvertes() ? 'Masquer les plus anciennes' : 'Plus anciennes (' + conv.anciennes().length + ')' }}
+        </button>
+        @if (anciennesOuvertes()) {
+          @for (c of conv.anciennes(); track c.id) {
+            <a class="nav recent" [routerLink]="['/conversation', c.id]" routerLinkActive="ici" ariaCurrentWhenActive="page" [title]="c.titre">
+              <span class="recent-titre">{{ c.titre || 'Nouvelle conversation' }}</span>
+            </a>
+          }
+        }
+      }
+    </section>
+
+    @if (principalVisibles().length) {
+      <nav aria-label="Publications et terrain" class="groupe">
+        @for (e of principalVisibles(); track e.chemin) {
+          <a class="nav" [routerLink]="'/' + e.chemin" routerLinkActive="ici" ariaCurrentWhenActive="page">
+            <app-icone [nom]="e.icone" /><span class="grandit">{{ e.libelle }}</span>
+            @if (e.chemin === 'plans-terrain' && plansProposes()) {
+              <span class="compteur" [attr.aria-label]="plansProposes() + (plansProposes() > 1 ? ' plans à décider' : ' plan à décider')">{{ plansProposes() }}</span>
+            }
+          </a>
+        }
+      </nav>
+    }
+
+    <div class="groupe parametres">
+      <button type="button" class="nav" [attr.aria-expanded]="parametresOuverts()" aria-controls="menu-parametres" (click)="basculerParametres()">
+        <app-icone nom="ui-parametres" /><span class="grandit">Paramètres</span>
+        <app-icone [nom]="parametresOuverts() ? 'ui-chevron-haut' : 'ui-chevron-bas'" [taille]="20" />
+      </button>
+      @if (parametresOuverts()) {
+        <nav aria-label="Paramètres" id="menu-parametres" class="sous-menu">
+          @for (e of parametresVisibles(); track e.chemin) {
+            <a class="nav" [routerLink]="'/' + e.chemin" routerLinkActive="ici" ariaCurrentWhenActive="page">
+              <app-icone [nom]="e.icone" />{{ e.libelle }}
+            </a>
+          }
+        </nav>
+      }
+    </div>
+
+    <div class="carte-offre">
+      <span class="offre">Offre {{ droits.libelleOffre() }}</span>
+      <span class="nom">{{ auth.displayName() }}</span>
+      <span class="petit muet email">{{ auth.profil()?.email }}</span>
+      <button type="button" class="deconnexion" (click)="deconnecter()">Se déconnecter</button>
+    </div>
   </div>
 </aside>
 
 <div class="main">
-  <header class="topbar">
-    <span>Administration</span>
-    <span>{{ auth.organisation() }}@if (auth.organisation()) { &nbsp;·&nbsp; }Offre {{ plan.label() }}</span>
-  </header>
-  <main class="content"><router-outlet /></main>
+  <main class="content" [class.plein]="pleinCadre()"><router-outlet /></main>
 </div>

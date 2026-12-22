@@ -1,0 +1,101 @@
+@if (!droits.modifierEntreprise()) {
+  <div class="msg"><app-icone nom="statut-information" [taille]="20" /><span>Seul l'administrateur de l'entreprise peut connecter ou déconnecter un compte.</span></div>
+}
+@if (message()) {
+  <div class="msg ok" role="status"><app-icone nom="statut-valide" [taille]="20" /><span>{{ message() }}</span></div>
+}
+@if (echec()) {
+  <div class="msg er" role="alert"><app-icone nom="statut-echec" [taille]="20" /><span>{{ echec() }}</span></div>
+}
+
+@if (chargement()) {
+  <app-etat-liste etat="chargement" chargement="Chargement des réseaux…" />
+} @else if (erreur()) {
+  <app-etat-liste etat="erreur" [message]="erreur()" texteErreur="L'état des réseaux n'a pas pu être chargé." (reessayer)="charger()" />
+} @else {
+  <div class="cartes">
+    @for (r of reseaux; track r) {
+      @let c = comptes()[r];
+      @let e = etat(r);
+      <section class="carte" [attr.aria-labelledby]="'t-' + r">
+        <div class="rang entre">
+          <div class="rang titre"><span class="tuile sigle" aria-hidden="true">{{ r === 'facebook' ? 'Fb' : 'Tk' }}</span><h2 [id]="'t-' + r">{{ nom(r) }}</h2></div>
+          @switch (e) {
+            @case ('hors_offre') { <span class="badge">Non inclus dans votre offre</span> }
+            @case ('non_disponible') { <app-badge-etat domaine="reseaux" valeur="non_disponible" /> }
+            @case ('connecte') { <app-badge-etat domaine="reseaux" valeur="connecte" /> }
+            @case ('expire') { <app-badge-etat domaine="reseaux" valeur="expire" /> }
+            @default { <app-badge-etat domaine="reseaux" valeur="non_connecte" /> }
+          }
+        </div>
+
+        @switch (e) {
+          @case ('hors_offre') {
+            <p>Disponible avec l'offre Standard.</p>
+            @if (adresseOffres) { <a class="btn debut" [href]="adresseOffres">Comparer les offres</a> }
+          }
+          @case ('non_disponible') { <p class="muet">Ce réseau n'est pas encore configuré sur la plateforme.</p> }
+          @case ('non_connecte') {
+            <p class="muet">La page {{ nom(r) }} s'ouvrira pour demander votre accord, puis vous reviendrez ici.</p>
+            @if (droits.modifierEntreprise()) {
+              <button type="button" class="btn p debut" [disabled]="envoi()" (click)="connecter(r)">Connecter {{ nom(r) }}</button>
+            }
+          }
+          @default {
+            @if (e === 'expire') {
+              <div class="msg al petit"><app-icone nom="statut-echec" [taille]="20" />
+                <span>La connexion à {{ nom(r) }} a expiré. Reconnectez le compte pour publier.</span></div>
+            }
+            @if (r === 'facebook' && e === 'connecte' && c?.pages?.length) {
+              <fieldset class="pages">
+                <legend>Page à utiliser</legend>
+                @for (p of c!.pages; track p.id) {
+                  <label class="page" [class.inactive]="!p.peut_publier">
+                    <input type="radio" name="page" [value]="p.id" [checked]="p.id === c!.page_id"
+                           [disabled]="!droits.modifierEntreprise() || !p.peut_publier || envoi()" (change)="choisirPage(p.id)">
+                    <span class="grand">{{ p.nom }}</span>
+                    <span class="badge" [class.ok]="p.peut_publier" [class.er]="!p.peut_publier">{{ p.peut_publier ? 'Peut publier' : 'Ne peut pas publier' }}</span>
+                  </label>
+                }
+              </fieldset>
+              @if (pageSansDroit()) {
+                <div class="msg al petit"><span>Vous n'avez pas le droit de publier sur cette Page : choisissez-en une autre, ou demandez ce droit à son administrateur sur Facebook.</span></div>
+              }
+            }
+            @if (r === 'tiktok' && e === 'connecte' && createur(); as cr) {
+              <div class="profil rang">
+                <span class="avatar">@if (cr.avatar) { <img [src]="cr.avatar" alt=""> } @else { {{ initiale(cr.nom_affiche) }} }</span>
+                <span class="pile serre"><span class="fort">{{ cr.nom_affiche }}</span><span class="petit muet">&#64;{{ cr.pseudo }}</span></span>
+              </div>
+            }
+            <dl class="infos">
+              <dt>Compte</dt><dd>{{ c?.nom_affiche || '–' }}</dd>
+              <dt>Connecté le</dt><dd>{{ c?.connecte_le ? date(c!.connecte_le) : '–' }}</dd>
+            </dl>
+            @if (droits.modifierEntreprise()) {
+              <div class="rang">
+                @if (e === 'expire') {
+                  <button type="button" class="btn p" [disabled]="envoi()" (click)="connecter(r)">Reconnecter {{ nom(r) }}</button>
+                }
+                <button type="button" class="btn" [disabled]="envoi()" (click)="deconnexion.set(r)">Déconnecter</button>
+              </div>
+            }
+          }
+        }
+      </section>
+    }
+  </div>
+}
+
+@if (deconnexion(); as r) {
+  <div class="voile">
+    <div class="dialogue" role="dialog" aria-modal="true" aria-labelledby="t-deco" aria-describedby="x-deco">
+      <h2 id="t-deco">Déconnecter {{ nom(r) }} ?</h2>
+      <p id="x-deco">Pour publier à nouveau sur {{ nom(r) }}, il faudra reconnecter le compte.</p>
+      <div class="rang plein">
+        <button type="button" class="btn d" [disabled]="envoi()" (click)="deconnecter()">Déconnecter</button>
+        <button type="button" class="btn" [disabled]="envoi()" (click)="fermer()">Garder</button>
+      </div>
+    </div>
+  </div>
+}

@@ -1,0 +1,105 @@
+@for (v of urgentes(); track v.id) {
+  <section class="msg al urgente" aria-label="Validation urgente">
+    <app-icone nom="statut-echec" [taille]="24" />
+    <div class="pile serre grand">
+      <span class="fort">Validation urgente sur {{ nomReseau(v.publication.reseau) }}</span>
+      <span class="petit">« {{ extrait(v.publication.texte) }} »</span>
+      <span class="petit">{{ v.motif_urgence }}@if (v.forcer) { · publication immédiate demandée } · {{ expiration(v) }}</span>
+    </div>
+    <a class="btn" [routerLink]="['/publications', v.publication.id]">Lire et décider</a>
+  </section>
+}
+
+@if (limiteSemaine() !== null && semaine() !== null) {
+  <div class="msg">
+    <app-icone nom="module-calendrier" [taille]="20" />
+    <span class="grand"><span>{{ libelleSemaine() }}</span>@if (tiktokExclu()) { TikTok : non inclus dans votre offre. }</span>
+    @if (adresseOffres) { <a [href]="adresseOffres">Comparer les offres</a> }
+  </div>
+}
+
+<div class="rang entre barre">
+  <div class="rang mois">
+    <button type="button" class="rond" aria-label="Mois précédent" (click)="changerMois(-1)"><app-icone nom="action-retour" [taille]="20" /></button>
+    <h2 aria-live="polite">{{ titreMois() }}</h2>
+    <button type="button" class="rond suivant" aria-label="Mois suivant" (click)="changerMois(1)"><app-icone nom="action-retour" [taille]="20" /></button>
+  </div>
+  <div class="rang filtres">
+    <div class="rang serre-8" role="group" aria-label="Filtrer par réseau">
+      <button type="button" class="puce" [attr.aria-pressed]="reseau() === ''" (click)="reseau.set('')">Tous</button>
+      @for (r of reseaux(); track r) {
+        <button type="button" class="puce" [attr.aria-pressed]="reseau() === r" (click)="reseau.set(r)">{{ nomReseau(r) }}</button>
+      }
+    </div>
+    <select class="saisie etat" aria-label="Filtrer par état" [value]="etat()" (change)="etat.set($any($event.target).value)">
+      <option value="">Tous les états</option>
+      @for (e of etats; track e.valeur) { <option [value]="e.valeur">{{ e.mot }}</option> }
+    </select>
+    <span class="separateur bureau" aria-hidden="true"></span>
+    <div class="rang serre-8 bureau" role="group" aria-label="Affichage">
+      <button type="button" class="puce" [attr.aria-pressed]="vue() === 'calendrier'" (click)="vue.set('calendrier')">Calendrier</button>
+      <button type="button" class="puce" [attr.aria-pressed]="vue() === 'liste'" (click)="vue.set('liste')">Liste</button>
+    </div>
+  </div>
+</div>
+
+@if (chargement()) {
+  <app-etat-liste etat="chargement" chargement="Chargement des publications…" />
+} @else if (erreur()) {
+  <app-etat-liste etat="erreur" [message]="erreur()" texteErreur="Les publications n'ont pas pu être chargées." (reessayer)="charger()" />
+} @else if (!publications().length) {
+  <app-etat-liste etat="vide" icone="ui-publications" titreVide="Aucune publication ce mois-ci"
+                  texteVide="Créez une publication, ou demandez-en une à votre équipe.">
+    @if (droits.ecrire()) { <a class="btn" routerLink="/publications/nouvelle">Créer une publication</a> }
+  </app-etat-liste>
+} @else {
+  @if (vue() === 'calendrier') {
+    <div class="carte grille bureau">
+      <div class="semaine entetes petit muet" aria-hidden="true">
+        @for (j of joursSemaine; track j) { <span>{{ j }}</span> }
+      </div>
+      @for (s of semaines(); track $index) {
+        <div class="semaine">
+          @for (j of s; track j.date.getTime()) {
+            <div class="jour" [class.hors]="!j.dansLeMois">
+              <span class="numero" [class.auj]="j.aujourdhui" [attr.aria-current]="j.aujourdhui ? 'date' : null">{{ j.date.getDate() }}</span>
+              @for (p of j.publications; track p.id) {
+                <a [class]="'evt ' + teinte(p)" [routerLink]="['/publications', p.id]">
+                  <span class="petit">{{ heure(p) }} {{ nomReseau(p.reseau) }}</span>
+                  <b>{{ p.texte }}</b>
+                  <i>{{ mot(p) }}</i>
+                </a>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  @if (!visibles().length) {
+    <p class="muet" role="status">Aucune publication ne correspond à ces filtres.</p>
+  }
+  <ul class="liste" [class.mobile-seul]="vue() === 'calendrier'">
+    @for (p of visibles(); track p.id) {
+      <li>
+        <a class="carte pub" [routerLink]="['/publications', p.id]">
+          <span class="visuel petit">{{ media(p) }}
+            @if (p.media_type === 'photo' && p.media_lien) { <img [src]="p.media_lien" alt="" loading="lazy" (error)="$any($event.target).remove()"> }
+          </span>
+          <span class="pile corps">
+            <span class="rang badges">
+              <span class="badge">{{ nomReseau(p.reseau) }}</span>
+              <app-badge-etat domaine="publications" [valeur]="p.etat" />
+              @if (p.urgente) { <span class="badge er">Urgente</span> }
+              @if (p.reprogrammee) { <span class="badge al">Reprogrammée</span> }
+            </span>
+            <span class="texte">{{ p.texte }}</span>
+            @if (note(p)) { <span class="note">{{ note(p) }}</span> }
+            <span class="petit muet">{{ infos(p) }}</span>
+          </span>
+        </a>
+      </li>
+    }
+  </ul>
+}

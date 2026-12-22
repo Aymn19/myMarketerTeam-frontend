@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
 import { catchError, firstValueFrom, from, switchMap, throwError } from 'rxjs';
 import { JetonAcces, Profil } from './modeles';
 
@@ -15,6 +15,8 @@ export class Session {
   readonly jeton = signal<string | null>(null);
   readonly profil = signal<Profil | null>(null);
   readonly connecte = computed(() => this.jeton() !== null);
+  /** Questionnaire d'accueil validé : retenu pour ne plus le redemander à chaque page. */
+  readonly accueilValide = signal(false);
   private enCours: Promise<boolean> | null = null;
 
   /** Permission de la personne connectée (administrateur : toutes ; collaborateur : celles de son titre). */
@@ -47,6 +49,7 @@ export class Session {
       .catch(() => {
         this.jeton.set(null);
         this.profil.set(null);
+        this.accueilValide.set(false);
         return false;
       })
       .finally(() => (this.enCours = null));
@@ -66,6 +69,7 @@ export class Session {
     } finally {
       this.jeton.set(null);
       this.profil.set(null);
+      this.accueilValide.set(false);
     }
   }
 }
@@ -113,16 +117,25 @@ export const organisationRequise: CanActivateFn = () => {
 };
 
 /**
- * Conversation : le questionnaire d'accueil doit être validé (ou en cours de correction dans
- * une conversation), comme dans l'ancienne interface. En cas d'erreur, on laisse passer :
- * la page affichera le problème.
+ * Espace de travail : le questionnaire d'accueil (plein écran, hors du menu) est imposé tant
+ * qu'il n'est pas validé. Exception : pendant des corrections, la conversation reste ouverte.
+ * Le collaborateur y voit l'écran d'attente. En cas d'erreur, on laisse passer : la page
+ * affichera le problème, et le serveur refuse de toute façon les missions (accueil_requis).
  */
-export const questionnaireRequis: CanActivateFn = async () => {
+export const accueilRequis: CanActivateChildFn = async (_route, etatRoute) => {
+  const session = inject(Session);
+  if (session.accueilValide()) return true;
   const http = inject(HttpClient);
   const router = inject(Router);
   try {
     const etat = await firstValueFrom(http.get<{ valide: boolean; corrections: string[] }>('/v1/accueil'));
-    return etat.valide || etat.corrections.length ? true : router.createUrlTree(['/questionnaire']);
+    if (etat.valide) {
+      session.accueilValide.set(true);
+      return true;
+    }
+    const conversation = etatRoute.url === '/conversation' || etatRoute.url.startsWith('/conversation/')
+      || etatRoute.url.startsWith('/conversation?');
+    return etat.corrections.length && conversation ? true : router.createUrlTree(['/questionnaire']);
   } catch {
     return true;
   }

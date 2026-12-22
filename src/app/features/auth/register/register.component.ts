@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api, lireErreur } from '../../../core/api/api';
 import { Offre } from '../../../core/api/modeles';
@@ -19,11 +19,11 @@ export const OFFRES: { code: Offre; nom: string; detail: string }[] = [
   { code: 'premium', nom: 'Premium', detail: 'Tout le Standard, environnement dédié à votre entreprise.' },
 ];
 
-// Vérifie que les deux mots de passe sont identiques
-const sameAsPassword = (g: AbstractControl): ValidationErrors | null =>
-  g.get('password')?.value === g.get('confirm')?.value ? null : { mismatch: true };
-
-/** Étape 1 de l'inscription : POST /v1/inscription, puis lien de confirmation par e-mail. */
+/**
+ * Étape 1 de l'inscription : POST /v1/inscription, puis lien de confirmation par e-mail.
+ * Pas de mot de passe ici (n'importe qui peut saisir l'adresse d'un autre) : il est choisi
+ * en ouvrant le lien, sur /confirmer-email (ActivationComponent, mode « inscription »).
+ */
 @Component({
   selector: 'app-register',
   imports: [ReactiveFormsModule, RouterLink],
@@ -49,10 +49,8 @@ export class RegisterComponent {
     telephone: ['', [Validators.required, Validators.pattern(TELEPHONE)]],
     org: ['', Validators.required],
     country: ['TN', Validators.required],
-    password: ['', [Validators.required, Validators.minLength(12)]],
-    confirm: ['', Validators.required],
     accord: [false, Validators.requiredTrue],
-  }, { validators: sameAsPassword });
+  });
 
   constructor() {
     this.chargerAccord().catch(e => this.error.set(lireErreur(e).message));
@@ -67,12 +65,8 @@ export class RegisterComponent {
     return this.accordVersion();
   }
 
-  bad(c: 'prenom' | 'nom' | 'email' | 'telephone' | 'org' | 'password' | 'confirm' | 'accord') {
+  bad(c: 'prenom' | 'nom' | 'email' | 'telephone' | 'org' | 'accord') {
     return this.submitted() && this.form.controls[c].invalid;
-  }
-
-  get mismatch() {
-    return this.submitted() && this.form.hasError('mismatch') && !!this.form.controls.confirm.value;
   }
 
   async submit() {
@@ -88,7 +82,7 @@ export class RegisterComponent {
       }
       const r = await this.api.post<{ message: string }>('/inscription', {
         prenom: v.prenom.trim(), nom: v.nom.trim(), email: v.email.trim(), telephone: v.telephone.trim(),
-        nom_organisation: v.org.trim(), pays: v.country, mot_de_passe: v.password, offre: this.plan(),
+        nom_organisation: v.org.trim(), pays: v.country, offre: this.plan(),
         accord_accepte: true, accord_version: this.accordVersion(),
       });
       this.sent.set(r.message);

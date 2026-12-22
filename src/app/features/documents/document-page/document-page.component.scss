@@ -1,0 +1,22 @@
+:host{display:flex;flex-direction:column;gap:24px}
+.retour,.lien{text-decoration:none}
+.retour:hover,.lien:hover{text-decoration:underline}
+.retour{display:inline-flex;align-items:center;gap:4px;min-height:44px}
+.entete{align-items:flex-start;flex-wrap:nowrap}
+.lecture{padding:48px clamp(16px,5%,64px);gap:20px;min-width:0}
+.titre-doc{font-size:28px;line-height:36px}
+.sous-titre{font-weight:500}
+.corps{display:flex;flex-direction:column;gap:12px;max-width:680px;font-size:16px;line-height:26px}
+.texte{white-space:pre-line}
+.legende{font-weight:500}
+.schema{margin:0;display:flex;flex-direction:column;gap:8px}
+.schema figcaption{font-weight:500}
+.noeuds{margin:0;padding-left:24px}
+.liens{margin:0;padding-left:20px}
+.graphique{display:flex;align-items:center;gap:8px}
+.cote{gap:24px;min-width:0}
+.actions{gap:12px}
+.centre{text-align:center}
+.lien{display:inline-flex;align-items:center;min-height:44px}
+.btn.telecharger{align-self:flex-start;padding:0}
+@media (max-width:760px){.lecture{padding:24px 16px}}

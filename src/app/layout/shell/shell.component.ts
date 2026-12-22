@@ -1,77 +1,106 @@
-import { UpperCasePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
+import { Api } from '../../core/api/api';
+import { PAGES_LIVREES } from '../../core/pages';
+import { Droits } from '../../core/droits';
 import { AuthService } from '../../core/services/auth.service';
 import { ConversationService } from '../../core/services/conversation.service';
-import { PlanService } from '../../core/services/plan.service';
+import { IconeComponent } from '../../shared/icone/icone.component';
+
+/** Entrée du menu. `visible` dit si la personne la voit (droit, offre). */
+export interface EntreeMenu {
+  chemin: string;
+  libelle: string;
+  icone: string;
+  visible: () => boolean;
+}
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, UpperCasePipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconeComponent],
   templateUrl: './shell.component.html',
-  styles: [`:host{display:flex;min-height:100vh;width:100%}`]
+  styleUrl: './shell.component.scss',
 })
 export class ShellComponent {
-  plan = inject(PlanService);
-  auth = inject(AuthService);
-  conv = inject(ConversationService);
-  private router = inject(Router);
+  readonly auth = inject(AuthService);
+  readonly droits = inject(Droits);
+  readonly conv = inject(ConversationService);
+  private readonly api = inject(Api);
+  private readonly router = inject(Router);
 
-  settingsIcon = 'M4 7h9M17 7h3M4 17h3M11 17h9M15 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M5 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0';
+  /** Plans terrain : badge quand un plan attend la décision « Lancer » ou « Abandonner ». */
+  readonly plansProposes = signal(0);
+  readonly anciennesOuvertes = signal(false);
+  /** Mobile : corps du menu ouvert ou fermé. */
+  readonly menuOuvert = signal(false);
 
-  dashboardIcon = 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z';
-
-  newChatIcon = 'M12 5v14M5 12h14';
-
-  settings = [
-    { path: 'questionnaire', label: 'Questionnaire d’accueil',
-      icon: 'M9 4h6M8 4H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 12l2.5 2.5L16 9' },
-    // Veille de Sam : planning, sujets suivis, bulletins.
-    { path: 'veille', label: 'Veille',
-      icon: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4M11 8v3l2 2' },
-    { path: 'identite', label: 'Identité de marque',
-      icon: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z' },
-    { path: 'collaborateurs', label: 'Collaborateurs',
-      icon: 'M3 20c.5-3.6 3-5.5 6-5.5s5.5 1.9 6 5.5M17 14.6c2.3.2 3.7 1.7 4 4.4M12.2 8a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 0 1 6.4 0z' },
-    { path: 'consommation', label: 'Consommation',
-      icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
-    { path: 'restauration', label: 'Restauration',
-      icon: 'M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5M3.5 3.5v5h5M12 7.5V12l3 2' },
-    { path: 'contact', label: 'Contact plateforme',
-      icon: 'M3.5 7l8.5 6 8.5-6M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z' },
+  readonly principal: EntreeMenu[] = [
+    { chemin: 'publications', libelle: 'Publications', icone: 'ui-publications', visible: () => true },
+    // Premium seulement, même sans plan : sinon personne ne peut lancer le premier.
+    { chemin: 'plans-terrain', libelle: 'Plans terrain', icone: 'ui-plans', visible: () => this.droits.premium() },
   ];
 
-  // Replié par défaut pour laisser la place à l'historique ; s'ouvre tout seul sur une page Paramètres.
-  inSettings = signal(this.matches(this.router.url));
-  settingsOpen = signal(this.inSettings());
+  readonly parametres: EntreeMenu[] = [
+    { chemin: 'compte', libelle: 'Mon compte', icone: 'ui-compte', visible: () => true },
+    { chemin: 'preferences', libelle: 'Préférences', icone: 'ui-preferences', visible: () => true },
+    { chemin: 'agents', libelle: 'Agents', icone: 'ui-agents', visible: () => true },
+    { chemin: 'documents', libelle: 'Documents', icone: 'ui-documents', visible: () => true },
+    { chemin: 'veille', libelle: 'Veille', icone: 'ui-veille', visible: () => true },
+    { chemin: 'identite', libelle: 'Identité de marque', icone: 'module-identite-marque', visible: () => true },
+    { chemin: 'connaissances', libelle: 'Base de connaissances', icone: 'ui-connaissances', visible: () => true },
+    { chemin: 'collaborateurs', libelle: 'Collaborateurs', icone: 'ui-collaborateurs', visible: () => this.droits.administrateur() },
+    { chemin: 'comptes-ia', libelle: 'Comptes IA', icone: 'ui-comptes-ia', visible: () => this.droits.modifierEntreprise() },
+    { chemin: 'consommation', libelle: 'Consommation', icone: 'ui-consommation', visible: () => true },
+    { chemin: 'restauration', libelle: 'Restauration', icone: 'ui-restauration', visible: () => this.droits.restaurer() },
+    { chemin: 'contact', libelle: 'Contact plateforme', icone: 'ui-contact', visible: () => true },
+  ];
+
+  readonly principalVisibles = computed(() => this.principal.filter(e => PAGES_LIVREES.has(e.chemin) && e.visible()));
+  readonly parametresVisibles = computed(() => this.parametres.filter(e => PAGES_LIVREES.has(e.chemin) && e.visible()));
+
+  private readonly urlCourante = signal(this.router.url);
+  /** Conversation : pleine hauteur, sans la marge du contenu (bandeau, fil et saisie à elle). */
+  readonly pleinCadre = computed(() => /^\/conversation(\/|\?|#|$)/.test(this.urlCourante()));
+  readonly dansParametres = computed(() => this.parametres.some(e => this.urlCourante().startsWith('/' + e.chemin)));
+  /** Paramètres : ouvert tout seul sur une de ses pages ; la personne peut le refermer. */
+  private readonly choixParametres = signal<boolean | null>(null);
+  readonly parametresOuverts = computed(() => this.choixParametres() ?? this.dansParametres());
 
   constructor() {
     // Historique, agents et préférences de voix : chargés une fois, après la connexion.
     void this.conv.load();
 
-    // À chaque navigation (lien direct, rafraîchissement, clic), on met à jour l'état.
     this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd), takeUntilDestroyed())
       .subscribe(e => {
-        const inside = this.matches(e.urlAfterRedirects);
-        this.inSettings.set(inside);
-        if (inside) this.settingsOpen.set(true);
+        this.urlCourante.set(e.urlAfterRedirects);
+        this.choixParametres.set(null);
+        this.menuOuvert.set(false);
       });
+
+    effect(() => {
+      if (this.droits.premium()) void this.compterPlans();
+    });
   }
 
-  toggleSettings() {
-    this.settingsOpen.update(open => !open);
+  basculerParametres(): void {
+    this.choixParametres.set(!this.parametresOuverts());
   }
 
-  async logout() {
+  async deconnecter(): Promise<void> {
     await this.auth.logout();
     this.conv.reset();
     await this.router.navigateByUrl('/connexion');
   }
 
-  private matches(url: string) {
-    return this.settings.some(item => url.startsWith('/' + item.path));
+  private async compterPlans(): Promise<void> {
+    try {
+      const plans = await this.api.get<{ statut: string }[]>('/terrain/plans');
+      this.plansProposes.set(plans.filter(p => p.statut === 'propose').length);
+    } catch {
+      this.plansProposes.set(0);
+    }
   }
 }

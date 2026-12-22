@@ -1,14 +1,14 @@
 @if (sent()) {
   <div class="auth-card">
-    <span class="auth-brand">myMarketerTeam</span>
+    <img class="auth-logo seul-clair" src="/logos/logo-couleur-slogan.png" alt="myMarketerTeam, une équipe marketing à votre service" width="240" height="52"><img class="auth-logo seul-sombre" src="/logos/logo-clair-slogan.png" alt="myMarketerTeam, une équipe marketing à votre service" width="240" height="54">
     <h1>Vérifiez vos e-mails</h1>
     <div class="auth-ok">{{ sent() }}</div>
-    <p class="subtitle" style="margin-top:0">Ouvrez le lien reçu pour confirmer votre adresse, puis connectez-vous.</p>
+    <p class="subtitle" style="margin-top:0">Ouvrez le lien reçu pour confirmer votre adresse et choisir votre mot de passe, puis connectez-vous.</p>
     <a class="btn-tertiary" style="align-self:flex-start;display:inline-flex;align-items:center;text-decoration:none" routerLink="/connexion">Aller à la connexion</a>
   </div>
 } @else {
 <form class="auth-card" [formGroup]="form" (ngSubmit)="submit()">
-  <span class="auth-brand">myMarketerTeam</span>
+  <img class="auth-logo seul-clair" src="/logos/logo-couleur-slogan.png" alt="myMarketerTeam, une équipe marketing à votre service" width="240" height="52"><img class="auth-logo seul-sombre" src="/logos/logo-clair-slogan.png" alt="myMarketerTeam, une équipe marketing à votre service" width="240" height="54">
   <h1>Créer un compte</h1>
   <p class="subtitle" style="margin-top:0">Choisissez votre offre et créez votre organisation.</p>
 
@@ -53,18 +53,6 @@
         <option [value]="c.code">{{ c.nom }}</option>
       }
     </select>
-  </div>
-
-  <div class="field">
-    <label for="r-pass">Mot de passe *</label>
-    <input id="r-pass" type="password" formControlName="password" autocomplete="new-password" [class.invalid]="bad('password')">
-    <p class="hint" [class.err]="bad('password')">Au moins 12 caractères.</p>
-  </div>
-
-  <div class="field">
-    <label for="r-confirm">Confirmer le mot de passe *</label>
-    <input id="r-confirm" type="password" formControlName="confirm" autocomplete="new-password" [class.invalid]="bad('confirm') || mismatch">
-    <p class="hint err">{{ mismatch ? 'Les mots de passe ne correspondent pas.' : '' }}</p>
   </div>
 
   <div class="offers">

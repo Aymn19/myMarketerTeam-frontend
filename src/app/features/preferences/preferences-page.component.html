@@ -1,0 +1,71 @@
+<app-entete-page titre="Préférences" intro="Ces réglages valent pour vous seul, sur tous vos appareils." />
+
+@if (message()) {
+  <div class="msg ok" role="status"><app-icone nom="statut-valide" [taille]="20" /><span>{{ message() }}</span></div>
+}
+@if (erreur()) {
+  <div class="msg er" role="alert"><app-icone nom="statut-echec" [taille]="20" /><span>{{ erreur() }}</span></div>
+}
+
+<div class="deux">
+  <div class="pile colonne">
+    <section class="carte" aria-labelledby="t-mode">
+      <h2 id="t-mode">Mode de dialogue</h2>
+      <div class="pile choix" role="radiogroup" aria-labelledby="t-mode">
+        <label class="option" [class.cochee]="mode() === 'standard'">
+          <input type="radio" name="mode" value="standard" [checked]="mode() === 'standard'" [disabled]="envoi()"
+                 (change)="modifier({ mode_dialogue: 'standard' })">
+          <span class="pile serre"><span class="fort">Standard</span>
+            <span class="petit muet">Les réponses des agents s'affichent en entier.</span></span>
+        </label>
+        <label class="option" [class.cochee]="mode() === 'synthetique'">
+          <input type="radio" name="mode" value="synthetique" [checked]="mode() === 'synthetique'" [disabled]="envoi()"
+                 (change)="modifier({ mode_dialogue: 'synthetique' })">
+          <span class="pile serre"><span class="fort">Synthétique</span>
+            <span class="petit muet">L'essentiel d'abord, en quelques phrases ou puces. La réponse complète reste consultable.</span></span>
+        </label>
+      </div>
+      <p class="petit muet">Les demandes de validation, les alertes et les livrables s'affichent toujours en entier, et la voix lit toujours la réponse complète.</p>
+    </section>
+
+    <section class="carte" aria-labelledby="t-voix">
+      <h2 id="t-voix">Lecture à voix haute</h2>
+      <label class="case">
+        <input type="checkbox" [checked]="prefs().lecture_auto" [disabled]="envoi()" (change)="basculerLecture()">
+        <span>Lire automatiquement les réponses des agents</span>
+      </label>
+      <div class="champs">
+        <label class="champ">Langue de la voix
+          <select class="saisie" name="langue" [ngModel]="prefs().langue_voix" [disabled]="envoi()"
+                  (ngModelChange)="modifier({ langue_voix: $event })">
+            @for (l of langues; track l.code) { <option [value]="l.code">{{ l.libelle }}</option> }
+          </select>
+        </label>
+        <label class="champ">Vitesse de la voix : {{ vitesse() }}
+          <input class="curseur" type="range" min="0.5" max="2" step="0.25" [value]="prefs().vitesse_voix || 1"
+                 [attr.aria-valuetext]="vitesse()" [disabled]="envoi()" #curseur
+                 (change)="modifier({ vitesse_voix: +curseur.value })">
+        </label>
+      </div>
+    </section>
+  </div>
+
+  <aside class="carte" aria-labelledby="t-apercu">
+    <h2 id="t-apercu">Aperçu</h2>
+    <div class="leo"><img src="/logos/icone-m.png" alt="" width="32" height="32"><span class="fort">Léo</span></div>
+    @if (mode() === 'synthetique' && !complet()) {
+      <ul class="puces">
+        <li>Trois publications cette semaine</li>
+        <li>Votre produit phare, votre équipe, la commande par message</li>
+        <li>Votre validation avant chaque envoi</li>
+      </ul>
+      <button class="btn t lien" type="button" (click)="complet.set(true)">Voir la réponse complète</button>
+    } @else {
+      <p>Je vous propose trois publications cette semaine. La première présente votre produit phare, la deuxième
+        votre équipe, la troisième explique comment commander par message. Chacune attendra votre validation avant de partir.</p>
+      @if (mode() === 'synthetique') {
+        <button class="btn t lien" type="button" (click)="complet.set(false)">Revenir à la version courte</button>
+      }
+    }
+  </aside>
+</div>

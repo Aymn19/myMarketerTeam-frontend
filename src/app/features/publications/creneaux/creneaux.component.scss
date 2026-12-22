@@ -1,0 +1,14 @@
+:host{display:flex;flex-direction:column;gap:24px}
+.reseaux{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+.serre-8{gap:8px}
+.creneau{padding:6px 12px;border-radius:var(--r-10);background:var(--lavande);font-weight:500;font-size:15px}
+.fort{font-weight:600}
+.propositions{margin:0;padding:0;list-style:none}
+.propositions li{padding:20px 0;border-top:1px solid var(--line);gap:16px}
+.vide{padding-top:8px}
+.large{max-width:560px}
+.ligne{padding-bottom:16px;border-bottom:1px solid var(--line)}
+.jour{min-width:56px;justify-content:center}
+.bas{align-items:flex-end}
+.heure{max-width:180px}
+.debut{align-self:flex-start}

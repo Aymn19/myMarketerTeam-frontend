@@ -1,3 +1,8 @@
+<div class="bandeau">
+  <span class="compte">{{ email() }}@if (email()) { · }<strong>Offre {{ droits.libelleOffre() }}</strong></span>
+  <app-bouton-theme />
+</div>
+
 @if (hasConversation()) {
   <header class="bar">
     <h1 class="title" dir="auto">{{ title() }}</h1>
@@ -44,18 +49,14 @@
               </details>
             }
             @for (n of navigations(m); track $index) {
-              @if (pageAvailable(n)) {
-                <button type="button" class="btn-secondary" (click)="openPage(n)">Ouvrir {{ n.titre }}</button>
-              } @else {
-                <p class="muted">La page « {{ n.titre }} » n’est pas encore disponible dans cette interface.</p>
-              }
+              <ng-container *ngTemplateOutlet="pageProposee; context: { $implicit: n }" />
             }
           </div>
         } @else {
           <article class="msg" [class.user]="m.auteur === 'utilisateur'">
             @if (m.auteur === 'agent') {
               <div class="who">
-                <span class="agent-dot" [style.background]="agentColor(m.agent)" aria-hidden="true"></span>
+                <img src="/logos/icone-m.png" alt="" width="32" height="32">
                 <strong>{{ agentName(m.agent) }}</strong>
                 @if (agentTitle(m.agent)) { <span class="label">{{ agentTitle(m.agent) }}</span> }
               </div>
@@ -117,7 +118,7 @@
             }
             @if (m.contenu.refus; as r) { <p class="alert-error" role="alert" dir="auto">{{ r.message }}</p> }
 
-            @if (m.auteur === 'agent' && m.agent === 'images' && m.contenu.pieces?.length && !m.contenu.carte) {
+            @if (!lectureSeule() && m.auteur === 'agent' && m.agent === 'images' && m.contenu.pieces?.length && !m.contenu.carte) {
               <button type="button" class="btn-link" [disabled]="busy() || thinking()" (click)="retouchImage(m)">Retoucher cette image</button>
             }
 
@@ -174,10 +175,10 @@
                 @if (q.question) { <p class="qcm-q" dir="auto">{{ q.question }}</p> }
                 <div class="chips start">
                   @for (choix of q.choix; track choix) {
-                    <button type="button" class="chip" [disabled]="busy() || thinking()" (click)="answer(m, choix)">{{ choix }}</button>
+                    <button type="button" class="chip" [disabled]="busy() || thinking() || lectureSeule()" (click)="answer(m, choix)">{{ choix }}</button>
                   }
                   @if (q.autre) {
-                    <button type="button" class="chip" [disabled]="busy() || thinking()" (click)="answerOther(m)">Autre…</button>
+                    <button type="button" class="chip" [disabled]="busy() || thinking() || lectureSeule()" (click)="answerOther(m)">Autre…</button>
                   }
                 </div>
               </div>
@@ -192,11 +193,7 @@
             }
 
             @for (n of navigations(m); track $index) {
-              @if (pageAvailable(n)) {
-                <button type="button" class="btn-secondary nav" (click)="openPage(n)">Ouvrir {{ n.titre }}</button>
-              } @else {
-                <p class="muted">La page « {{ n.titre }} » n’est pas encore disponible dans cette interface.</p>
-              }
+              <ng-container *ngTemplateOutlet="pageProposee; context: { $implicit: n }" />
             }
 
             @if (m.auteur === 'utilisateur' && m.traitement?.limite_offre) {
@@ -216,9 +213,10 @@
       }
       @if (thinking()) {
         <div class="thinking" role="status">
-          <span class="spark live" aria-hidden="true"></span>
+          <app-losange [pense]="true" [taille]="36" />
           <div class="thinking-body">
-            <span class="thinking-text">{{ step()?.message ?? 'L’équipe IA prépare sa réponse' }}</span>
+            <span class="thinking-title">L’équipe réfléchit…</span>
+            <span class="thinking-text">{{ step()?.message ?? 'Votre réponse s’affichera ici.' }}</span>
             @if (step()?.pourcentage != null) {
               <span class="progress" role="progressbar" aria-label="Avancement" [attr.aria-valuenow]="step()!.pourcentage" aria-valuemin="0" aria-valuemax="100">
                 <span class="progress-fill" [style.width.%]="step()!.pourcentage"></span>
@@ -242,7 +240,7 @@
 <div class="dock" [class.center]="!hasConversation()">
   @if (!hasConversation()) {
     <div class="hello">
-      <span class="spark" aria-hidden="true"></span>
+      <app-losange [taille]="36" />
       <h1>Bonjour{{ firstName() ? ' ' + firstName() : '' }}, que préparons-nous aujourd’hui ?</h1>
     </div>
   }
@@ -251,6 +249,9 @@
     <p class="alert-error" role="alert">{{ error() }}</p>
   }
 
+  @if (lectureSeule()) {
+    <p class="lecture-seule">Votre accès permet de lire les échanges.</p>
+  } @else {
   @if (voiceMode()) {
     <div class="voice-bar" role="status">
       <span class="wave" [class.on]="!!recording() || (!!playing() && !playbackPaused())" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
@@ -361,22 +362,36 @@
       </button>
     </div>
   </div>
+  }
 
   @if (limits(); as l) {
-    <p class="disclaimer">Images ce mois-ci : {{ l.creations.limite - l.creations.utilisees }} création{{ l.creations.limite - l.creations.utilisees > 1 ? 's' : '' }}
-      et {{ l.modifications.limite - l.modifications.utilisees }} retouche{{ l.modifications.limite - l.modifications.utilisees > 1 ? 's' : '' }} restantes.</p>
+    @if (!lectureSeule()) {
+      <p class="disclaimer">Images aujourd’hui : {{ restantes(l.creations) }} création{{ restantes(l.creations) > 1 ? 's' : '' }}
+        et {{ restantes(l.modifications) }} retouche{{ restantes(l.modifications) > 1 ? 's' : '' }} restantes.</p>
+    }
   }
 
   @if (!hasConversation()) {
+    @if (!lectureSeule()) {
     <div class="chips">
       @for (s of suggestions; track s) {
         <button type="button" class="chip" (click)="useSuggestion(s)">{{ s }}</button>
       }
     </div>
+    }
   } @else {
     <p class="disclaimer">L’équipe IA peut se tromper. Vérifiez les informations importantes.</p>
   }
 </div>
+
+<ng-template #pageProposee let-n>
+  @switch (pageState(n)) {
+    @case ('ouvrir') { <button type="button" class="btn-secondary nav" (click)="openPage(n)">Ouvrir {{ n.titre }}</button> }
+    @case ('offre') { <p class="muted">{{ n.titre }} : non inclus dans votre offre.</p> }
+    @case ('droit') { <p class="muted">Votre accès ne permet pas d’ouvrir la page « {{ n.titre }} ».</p> }
+    @default { <p class="muted">La page « {{ n.titre }} » n’est pas encore disponible dans cette interface.</p> }
+  }
+</ng-template>
 
 @if (viewer(); as v) { <app-visionneuse [piece]="v" (fermer)="viewer.set(null)" /> }
 

@@ -4,17 +4,15 @@ import { TabCoordComponent } from '../tab-coord/tab-coord.component';
 import { TabBrandComponent } from '../tab-brand/tab-brand.component';
 import { TabQuestComponent } from '../tab-quest/tab-quest.component';
 import { TabIaComponent } from '../tab-ia/tab-ia.component';
+import { EntetePageComponent } from '../../../shared/entete-page/entete-page.component';
 
 type Tab = 'org' | 'coord' | 'brand' | 'quest' | 'ia';
 
 @Component({
   selector: 'app-identite-page',
-  imports: [TabOrgComponent, TabCoordComponent, TabBrandComponent, TabQuestComponent, TabIaComponent],
+  imports: [EntetePageComponent, TabOrgComponent, TabCoordComponent, TabBrandComponent, TabQuestComponent, TabIaComponent],
   template: `
-    <div>
-      <h1>Identité de marque</h1>
-      <p class="subtitle">{{ subs[tab()] }}</p>
-    </div>
+    <app-entete-page titre="Identité de marque" [intro]="subs[tab()]" />
 
     <div class="tabs">
       @for (t of tabs; track t.key) {

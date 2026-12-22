@@ -263,6 +263,311 @@ interface (`url_publique` du serveur) : c'est elle qui termine ces parcours.
   `fournisseur_non_configure`, qui ne déclenche pas le modèle de secours. Il faut donc une clé
   Claude, ou réaffecter ces agents à `mmt-routeur`.
 
+### 20 décembre 2026 : logo sur les pages de connexion
+
+- Logo myMarketerTeam (`public/logo-mymarketerteam.png`, marges blanches rognées, 960 × 161)
+  à la place du texte « myMarketerTeam ». Il apparaît sur :
+  - la connexion, la création de compte (formulaire et « Vérifiez vos e-mails »), le mot de
+    passe oublié ;
+  - les pages des liens e-mail (confirmation, nouveau mot de passe, activation).
+- Classe `.auth-logo` dans `styles.scss` : 240 px de large.
+- Panneau sombre de gauche (`auth-layout`) : logo pour fond sombre, avec le slogan « Une
+  équipe marketing à votre service » (`public/logo-mymarketerteam-sombre.png`, fond
+  transparent, 1000 × 223, classe `.hero-logo`, 360 px de large).
+- Vérifié : captures réelles dans Edge sans fenêtre ; 64 tests verts.
+
+### 20 décembre 2026 : animation du titre du panneau de connexion
+
+- `auth-layout` : le titre et le sous-titre sont découpés en mots, sans changer le texte, et
+  animés en CSS pur (environ 4,5 s) :
+  - titre mot par mot, en fondu avec une petite montée et un flou qui se dissipe (0,2 à 1,4 s) ;
+  - lueur bleu-cyan sur « stratégie marketing, » et « mouvement. », qui finit en halo discret
+    (1,5 à 2,7 s), et halo radial très doux derrière le titre ;
+  - sous-titre mot par mot (2,0 à 4,2 s).
+- `prefers-reduced-motion` : texte affiché d'emblée, sans animation.
+- Vérifié :
+  - 2 tests (texte exact au caractère près, mots mis en lumière) ; 65 au total, tous verts ;
+  - captures en temps réel à 0,6 s, 1,8 s, 3 s et 5,5 s (Edge piloté par le protocole CDP).
+    Le mode `--virtual-time-budget` ne fait pas avancer les animations CSS.
+
+### 22 décembre 2026 : page Organisation recentrée
+
+- Défaut : la page était collée à gauche, sans fond sur toute la largeur. Elle est un enfant
+  direct de `app-root` (`display:flex`) et ne prenait que la largeur de son contenu. Correction
+  dans son `:host` : `flex: 1; min-width: 0`.
+- Logo à la place du texte « myMarketerTeam » ; fond blanc du logo clair rendu transparent.
+- Vérifié : capture réelle avec une session simulée (réponses `/v1` interceptées par CDP).
+
+### 22 décembre 2026 : questions au développeur backend
+
+- Analyse du blocage par le questionnaire d'accueil et des écrans encore en maquette.
+  Aucun code modifié.
+- `docs/questions-backend.md` : 29 questions pour le développeur backend, dont 11 bloquantes.
+  Elles portent sur :
+  - la source de vérité « questionnaire validé » ;
+  - les routes à refuser et le code 409 ou 403 ;
+  - les corrections ;
+  - les champs d'Identité, Collaborateurs, Consommation, Restauration et Contact ;
+  - les routes `/veille` absentes de `main`.
+- Des contrats sont proposés pour ce qui manque : `accueil_valide` dans `/moi`, suppression de
+  collaborateur, places, consommation, propositions de charte.
+- La correction (garde centralisé, menu, vraies données) attend ces réponses.
+
+### 22 décembre 2026 : backend local passé sur la branche à jour, nouveau parcours d'inscription
+
+- **Backend local :**
+  - passé de `main` (`268ce54`, inchangée depuis le 6 décembre) à
+    `retours/questionnaire-et-formulaires` (`630b055`, 12 commits du 16 au 19 décembre) ;
+  - modifications locales sauvegardées dans `git stash` et dans
+    `../sauvegarde-backend-2026-12-22/` ;
+  - chemin `../service-ia` remis dans `compose.yaml`, `scripts/demarrer.sh` et
+    `scripts/verifier.sh` ; `compose.override.yaml` gardé (Ollama de Windows) ;
+  - 10 migrations appliquées ; 19 services en marche, dont les nouveaux `veille`, `recherche`
+    (SearXNG) et `restauration`. Les routes `/v1/veille/*` et `/v1/charte-logo` répondent.
+- **Limite :** l'image de l'interface de test (`frontend/` du backend) ne compile plus sur
+  cette branche (`Cannot find native binding`, paquet rolldown musl sauté par `npm ci`).
+  L'ancienne image reste en service comme proxy HTTPS de `ng serve`. Question posée au backend
+  (Q31).
+- **Inscription :** la branche ne prend plus le mot de passe à l'inscription ; il est choisi
+  en ouvrant le lien de confirmation.
+  - `register` : champs mot de passe retirés, `mot_de_passe` retiré de `POST /inscription` ;
+  - `/confirmer-email` ouvre `ActivationComponent` en mode `inscription`, qui envoie
+    `POST /inscription/confirmation { jeton, mot_de_passe }`, sans accord à cocher. Avec un
+    lien expiré (`lien_invalide`), la page propose de recommencer l'inscription ;
+  - `/activer-compte` : mode `invitation`, inchangé ;
+  - `LienComponent` ne sert plus qu'au changement d'adresse.
+- `docs/questions-backend.md` mis à jour avec les réponses déjà visibles sur la branche (veille,
+  charte et logo, limite du contact) ; ajout de Q30 (inscription), Q31 (branche de référence)
+  et Q32 (nouveaux écrans).
+- Vérifié : 68 tests verts (4 nouveaux pour l'activation) ; build de production réussi.
+- À noter : les nouveaux agents `veille` (`claude`) et `taches_legeres` (`claude-leger`) n'ont
+  pas de clé Claude ; ils échoueront tant qu'ils ne sont pas réaffectés à un modèle local.
+
+
+### 22 décembre 2026 : refonte, lot 1 (base commune)
+
+Source : dossier `refonte-frontend` (consignes, maquettes validées, 4 documents du backend).
+Routes vérifiées dans le schéma OpenAPI de l'API en service (139 routes). Ordre des lots :
+base, questionnaire, conversation, compte et documents, publications, marque et agents,
+consommation et restauration, plans et connaissances.
+
+- **Couleurs et thème** : `styles.scss` reprend les jetons de `tokens.css`, en clair et en sombre
+  gris neutre (`<html data-theme="sombre">`). Les anciens noms (`--brand`, `--muted`…) et ceux
+  de la conversation (`--c-*`) deviennent des alias : les pages pas encore refaites suivent le
+  thème. Bouton principal en aplat violet, en pilule ; plus de dégradé sur les boutons.
+  `ThemeService` garde le choix sur l'appareil, sinon suit le système.
+- **Polices** : Montserrat 500 ajouté (les autres graisses étaient déjà chargées par
+  `@fontsource`).
+- **Icônes** : `public/icones/interface.svg`, le sprite Lucide de la charte et les icônes des
+  maquettes (`ui-*`), via `<app-icone nom="…">`.
+- **Logos** : les 6 logos dans `public/logos/` ; connexion et inscription en
+  `logo-couleur-slogan` (version claire en sombre) ; favicon `icone-m`.
+- **Menu** (`layout/shell`) : bleu nuit dans les deux thèmes, ordre décidé (Tableau de bord,
+  Nouvelle conversation, Récents sur 7 jours, Publications, Plans terrain, Paramètres).
+  « Nouvelle conversation » masquée sans `agents:utiliser` ; Collaborateurs pour
+  l'administrateur ; Comptes IA avec `entreprise:modifier` ; Restauration avec
+  `sauvegardes:restaurer` ; Plans terrain en Premium, avec un badge par plan `propose`.
+  Rôle : « Administrateur », ou le titre du collaborateur. Questionnaire retiré du menu.
+  Mobile : bandeau et bouton de menu. Les entrées des pages pas encore livrées restent
+  masquées (`PAGES_LIVREES`).
+- **Règles écrites une fois** : `core/droits.ts` (permissions, offre, rôle, adresse des
+  offres vide donc boutons « Voir les offres » masqués) et `core/libelles.ts` (mots des états,
+  format des dates).
+- **Composants communs** : code de confirmation (`CodeConfirmation` : sur `403 code_requis`,
+  envoi du code par `POST /moi/codes`, fenêtre avec compte à rebours, rejeu avec
+  `X-Code-Confirmation`), confirmation de suppression, états d'une liste, verrou d'offre,
+  badge d'état, en-tête de page avec le bouton du thème, losange animé.
+- Fichiers de gabarit vides (« works! ») supprimés.
+- Vérifié : 83 tests verts (15 nouveaux) ; build réussi ; captures en 1440 et 390 px, clair
+  et sombre, administrateur Premium et lecteur Free, avec des réponses `/v1` simulées dans
+  le navigateur.
+
+### 22 décembre 2026 : refonte, lot 2 (questionnaire d'accueil)
+
+Source : maquette `Questionnaire`, document backend 2, routes `/v1/accueil/*` du schéma OpenAPI
+et code du serveur (lecture seule).
+
+- **Plein écran, sans menu** : la route `/questionnaire` sort du cadre à menu ; tétière bleu
+  nuit avec le logo et le bouton du thème.
+- **Imposé tant que le résumé n'est pas validé** : garde `accueilRequis` sur toutes les pages
+  du cadre (remplace `questionnaireRequis`, qui ne gardait que la conversation). Pendant des
+  corrections, seule la conversation reste ouverte. Une fois validé, le serveur n'est plus
+  interrogé (`Session.accueilValide`, remis à zéro à la déconnexion). En cas d'erreur réseau, la
+  garde laisse passer : le serveur refuse de toute façon les missions (`accueil_requis`).
+- **Tous les écrans du document 2** : certification (texte modifié : relire et recocher),
+  « Léo prépare vos questions », questions (texte, choix, types avec le principal, Oui/Non,
+  catalogue ligne par ligne avec l'erreur sur sa ligne), relances en dialogue (« Essai N sur
+  3 », choix et « Autre »), « Léo lit votre réponse », doute sur le type d'activité, photos
+  (dépôt ou choix, contrôle JPG/PNG et 10 Mo avant l'envoi, messages du serveur sous la zone,
+  « Oui, elle concerne mon activité » / « Retirer »), rédaction, résumé (synthèse, fiche,
+  « à confirmer », « Non renseigné », catalogue, photos, raisons de blocage), choix des points
+  à corriger, pause après 3 essais, fin, et écran d'attente du collaborateur.
+- **Progression** : « Question N sur 15 au plus » (`maximum_questions`) avec la jauge.
+- **« Ce que nous savons déjà »** : modifiable ligne par ligne ; valeur vide refusée avant
+  l'envoi.
+- **« Écouter »** : voix préparée par la plateforme (`POST /accueil/questions/{cle}/lecture`,
+  suivi de `GET /accueil/lectures/{id}`), jouée, puis effacée (`DELETE`). En cas d'échec :
+  « Lecture indisponible ». Aucune synthèse vocale du navigateur.
+- **Corriger** : on reste sur le questionnaire, qui repose les points rouverts ; un lien
+  ouvre la conversation.
+- Le champ technique `resume.modele` n'est jamais affiché.
+- Vérifié : 98 tests verts (15 nouveaux, dont la garde) ; build réussi ; captures de chaque
+  écran en 1440 et 390 px, clair et sombre, administrateur et collaborateur, avec des réponses
+  `/v1` simulées dans le navigateur.
+
+### 22 décembre 2026 : refonte, lot 3 (conversation et accueil)
+
+Source : maquette `Main`, captures `0-conversation-accueil` et `5-offres-et-roles`
+(conversation du lecteur et de l'analyste), document backend 1 (sections 2 à 4).
+
+- **Le travail de Dieuviel sur la conversation est conservé tel quel** : lecture à voix haute
+  par icônes, lecture automatique, réponses mises en forme, validation urgente, création de
+  la charte, avis des demandes longues, dictée et dialogue vocal. Leurs composants ne sont pas
+  modifiés ; seule la page qui les accueille change d'habillage. Leurs tests passent.
+- **Mise en page de la maquette** : la conversation occupe tout le cadre ; bandeau avec
+  l'e-mail, l'offre et le bouton du thème ; titre et « Lecture automatique » ; réponses des
+  agents en cartes avec l'icône de l'équipe, le nom et le titre ; bulles de la personne avec
+  l'heure dessous ; saisie en carte, bouton d'envoi lavande (le seul bouton violet reste celui
+  des validations).
+- **Losange** : fixe à l'accueil (« Bonjour …, que préparons-nous aujourd'hui ? »), animé quand
+  l'équipe travaille (« L'équipe réfléchit… », avec l'étape rédigée par la plateforme si elle
+  existe).
+- **Lecteur** (sans `agents:utiliser`) : la saisie est remplacée par « Votre accès permet de
+  lire les échanges. » ; choix des questions désactivés, pas de retouche d'image, pas de
+  suggestions. Les validations urgentes restaient déjà réservées à `publications:valider`.
+- **Images** : « Images aujourd'hui » (et non « ce mois-ci ») : la route `/images/limites`
+  compte par jour.
+- **Pages proposées par Léo** (`page_id`) : les 17 du document 1 sont traduites, dans
+  `core/pages.ts`, partagé avec le menu (`PAGES_LIVREES` y est déplacé). Selon le cas :
+  bouton « Ouvrir … », « non inclus dans votre offre », « Votre accès ne permet pas d'ouvrir
+  la page », ou « pas encore disponible dans cette interface » tant que la page n'est pas
+  livrée.
+- Non repris de la maquette : la mention « Administration » du bandeau (elle désigne la
+  console d'administration, en suspens) et la carte de publication dans le fil (le serveur
+  n'envoie pas de publication dans les messages ; elles passent par les validations urgentes
+  et la page Publications, lot 5).
+- Feuille de style de la page : 11,94 ko pour une limite d'erreur de 12 ko. La prochaine
+  retouche devra en retirer autant qu'elle ajoute, ou relever la limite dans `angular.json`.
+- Vérifié : 101 tests verts (3 nouveaux) ; build réussi ; captures en 1440 et 390 px, clair
+  et sombre, administrateur Premium et lecteur Free, réflexion et accueil.
+
+### 22 décembre 2026 : refonte, lot 4 (Mon compte, Préférences, Documents)
+
+Source : maquettes `Compte`, `Preferences`, `Documents`, `Document`, captures `2-priorite-1`
+et `5-offres-et-roles`, document backend 1 (documents et quotas), OpenAPI.
+
+- **Mon compte** (`/compte`) : profil (`PATCH /moi`), mot de passe (12 caractères minimum)
+  et adresse e-mail, ces deux derniers avec le code reçu par e-mail (`CodeConfirmation`).
+  Les erreurs du serveur s'affichent sous le champ concerné (`erreur.champs`). Encadré
+  « Votre organisation » : e-mail, organisation, rôle, titre, offre.
+- **Préférences** (`/preferences`) : mode de dialogue standard ou synthétique, lecture
+  automatique, langue et vitesse de la voix (`PUT /moi/preferences`). Chaque changement est
+  enregistré aussitôt, et l'ancienne valeur revient si le serveur refuse. La lecture
+  automatique passe par le service de la conversation (travail de Dieuviel) : la
+  conversation et la page restent d'accord.
+- **Documents** (`/documents`) : tableau (cartes sur mobile), filtres par état, motif du refus
+  ou raison de l'échec sous le titre, états chargement, vide et erreur. Le bandeau du quota
+  suit la réponse du serveur :
+  - Free : « livrés en texte (Markdown) », sans « 0 sur 0 » ;
+  - Standard : « X PDF utilisés sur 10 », avec le message quand le quota est atteint ;
+  - Premium : pas de compteur.
+
+  « Demander un document » ouvre une conversation ; il est réservé à `agents:utiliser`.
+  L'agent auteur est affiché avec son nom du catalogue `/agents` (le serveur envoie un code).
+- **Lire et décider** (`/documents/:id`) :
+  - le contenu est rendu section par section : texte, tableau et schéma (étapes et liens) ;
+    les graphiques, calculés par le serveur pour le PDF seulement, sont signalés par une
+    ligne ;
+  - Valider et Refuser (motif obligatoire, fenêtre) n'apparaissent que sur un document
+    « À valider », comme le serveur l'exige ;
+  - Demander une révision est caché s'il ne reste plus de révision ou si une version est en
+    préparation ; la demande part dans la conversation d'origine, avec un lien pour y aller ;
+  - Télécharger n'apparaît que si le serveur l'autorise ;
+  - sans `documents:valider` : lecture seule, « En attente de validation par un responsable ».
+- Les liens « Comparer les offres » et « Passer à l'offre Premium » restent cachés tant que
+  `ADRESSE_OFFRES` est vide.
+- Corrigé au passage : le bouton « Réessayer » des listes en erreur (composant commun
+  `etat-liste`) avait son texte collé en haut.
+- Ajouté à `libelles.ts` : `dateJour` (« 21 décembre 2026 », sans le jour de la semaine).
+- Vérifié :
+  - 121 tests verts, dont 20 nouveaux sur les quatre pages ;
+  - le test des pages proposées par Léo est mis à jour (Documents est maintenant livrée) ;
+  - build réussi ;
+  - captures en 1440 et 390 px, clair et sombre, Standard (quota atteint), Premium, lecteur
+    Free, liste vide, erreur du serveur, fenêtre de refus.
+
+### 22 décembre 2026 : refonte, lot 5 (Publications, Créneaux, Réseaux)
+
+Source : maquettes `Publications`, `Publication`, `PublicationForm`, `Creneaux`, `Reseaux`,
+captures `2-priorite-1` et `5-offres-et-roles`, document backend 3, OpenAPI.
+
+- **Cadre** (`/publications`) : titre et trois onglets, Calendrier, Créneaux et Réseaux connectés.
+  « Créer une publication » n'apparaît que sur le calendrier, et seulement avec
+  `agents:utiliser`.
+- **Calendrier** :
+  - vue mois (`GET /publications?du&au`) ou liste ; la liste est toujours affichée sur mobile ;
+  - filtres par réseau et par état ;
+  - bandeau des validations urgentes, réservé à `publications:valider` ;
+  - en Free, compteur de la semaine (« 1 publication sur 1 ») ;
+  - motif du refus ou erreur du réseau sous le texte ;
+  - états chargement, vide et erreur.
+- **Fiche d'une publication** (`/publications/:id`) :
+  - média, contrôle de marque et tentatives de publication ;
+  - décision : consentement obligatoire pour valider ; refus avec motif, seulement sur une
+    publication « À valider » ;
+  - confidentialité TikTok demandée si elle manque ;
+  - fenêtre urgente : la décision passe par `/validations-urgentes/{id}/decision` ;
+  - sans `publications:valider` : « En attente de validation par un responsable » ;
+  - « Modifier » et « Annuler la publication » selon l'état.
+- **Créer / modifier** (`/publications/nouvelle`, `/publications/:id/modifier`) :
+  - réseau (un réseau hors offre est grisé ; un réseau non connecté renvoie vers Réseaux) ;
+  - texte (2 200 caractères au plus) ;
+  - média déposé par `PUT /medias` ;
+  - réglages TikTok tirés du compte créateur : confidentialité sans valeur par défaut,
+    options imposées par le compte, contenu de marque incompatible avec « Moi uniquement »,
+    image de couverture ;
+  - date et heure proposées sur le prochain créneau, au moins deux minutes plus tard.
+- **Créneaux** :
+  - créneaux en vigueur par réseau, avec le prochain ;
+  - saisie (jours et heure, dix créneaux au plus), réservée à `publications:valider` ;
+  - propositions de l'équipe à accepter ou refuser.
+- **Réseaux connectés** :
+  - Facebook (choix de la Page) et TikTok (profil du créateur) ;
+  - connexion, reconnexion et déconnexion, réservées à l'administrateur ;
+  - états : connecté, connexion expirée, non disponible, non inclus dans l'offre ;
+  - message au retour de Facebook ou TikTok, puis l'adresse est nettoyée.
+- Routes ajoutées :
+  - `/reseaux` renvoie vers `/publications/reseaux`, sans perdre les paramètres : le retour
+    de connexion du backend et les e-mails d'alerte visent `/reseaux` ;
+  - `/publications` est déjà l'adresse utilisée par les e-mails.
+- Ajouts communs :
+  - `OffreService`, qui garde en mémoire `GET /entreprise/offre` ;
+  - `Api.deposerFichier` (corps brut, pour `PUT /medias`) ;
+  - libellés : origines, confidentialités, jours, durées, créneaux ;
+  - `initiale()`, pour l'avatar de secours.
+- Corrigé au passage dans l'en-tête commun : sur mobile, le titre vient d'abord, les boutons
+  à côté ou dessous, comme dans les maquettes. Avant, les boutons passaient au-dessus du
+  titre.
+- Choix et constats à valider :
+  - **jours des créneaux : 0 = lundi … 6 = dimanche**, comme l'OpenAPI (le document 3
+    annonce 1 à 7) ;
+  - `GET /publications/creneaux` ne renvoie que les propositions en attente : pas
+    d'historique « Remplacée » comme dans la maquette ; les décisions prises restent
+    affichées jusqu'au rechargement ;
+  - le « Supprimer » de la maquette est une annulation côté serveur (`DELETE` passe la
+    publication à « Annulée ») : le bouton s'appelle donc « Annuler la publication » ;
+  - une publication refusée redevient « Brouillon », avec son motif (question 1 de
+    `PAGES_ET_CHAMPS`) ;
+  - le motif du refus est obligatoire dans l'interface, alors que le serveur l'accepte vide.
+- Test de Dieuviel « propose les pages de l'équipe, et signale celles qui manquent » : sa
+  donnée d'exemple `publications` est remplacée par une page inconnue, puisque Publications
+  est désormais livrée. Ce que vérifie le test ne change pas, et son code n'est pas touché.
+- Vérifié :
+  - 150 tests verts, dont 29 nouveaux ;
+  - build réussi ;
+  - captures en 1440 et 390 px, clair et sombre : Standard, Premium, Free, Analyste,
+    lecteur, liste vide, erreur, retour de connexion.
+
 ## 7. Prochaines étapes
 
 1. **Démarrer la plateforme et tester de bout en bout :**
@@ -283,9 +588,9 @@ interface (`url_publique` du serveur) : c'est elle qui termine ces parcours.
    | Restauration | `/sauvegardes` |
    | Contact | `POST /contact` |
 
-3. **Code de confirmation par e-mail** (`403 code_requis`, en-tête `X-Code-Confirmation`) :
-   pas encore géré. Il le faudra pour les actions sensibles de ces écrans.
-4. **Questionnaire d'accueil :** tant qu'il n'est pas validé, les agents ne travaillent pas.
-   L'ancienne interface y mène d'office ; ici, il faudra au moins un lien vers elle.
+3. **Code de confirmation par e-mail** : géré depuis le lot 1 (`CodeConfirmation`), à
+   brancher sur les actions sensibles au fil des lots.
+4. **Questionnaire d'accueil :** imposé depuis le lot 2. Reste à le parcourir de bout en bout
+   avec un vrai compte (modèle d'IA local, voix, contrôle des photos).
 5. **Si `integration/api-backend` refait surface :** comparer avec ce travail, qui couvre
    la même couche `core/api/`.

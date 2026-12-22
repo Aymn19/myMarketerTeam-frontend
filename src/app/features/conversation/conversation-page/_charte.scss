@@ -1,29 +1,14 @@
-// Charte graphique v1.1, limitée à la conversation : jetons et composants de base.
-// Les jetons sont posés sur l'hôte du composant ; les styles globaux de l'application ne changent pas.
+// Charte graphique v1.2, limitée à la conversation : jetons et composants de base.
+// Couleurs : jetons communs (styles.scss), en clair comme en sombre ; ici, seulement les composants de base.
 
 :host {
-  --c-surface: #F8FAFF;
-  --c-surface-raised: #FFFFFF;
-  --c-surface-tint: #E6E9FF;
-  --c-line: #D3D8F0;
-  --c-line-strong: #7F86B0;
-  --c-ink: #0B0F3B;
-  --c-ink-muted: #4A507A;
-  --c-violet-texte: #6A2BEF;
-  --c-violet: #7A3BFF;
-  --c-lien: #0060C0;
-  --c-electrique: #00B4FF;   // barres de progression seulement, jamais en texte
-  --c-succes: #137A4B;  --c-succes-bg: #E3F5EC;
-  --c-alerte: #9A5B00;  --c-alerte-bg: #FFF1DB;
-  --c-erreur: #C62839;  --c-erreur-bg: #FDE7E9;
-  --c-degrade: linear-gradient(135deg, #7A3BFF 0%, #00B4FF 100%);
-  --c-ombre: 0 4px 16px rgba(11, 15, 59, .06);
+  // Couleurs : alias --c-* définis dans styles.scss, qui suivent le thème.
   --f-titre: 'Montserrat', sans-serif;
   --f-texte: 'Inter', sans-serif;
   color: var(--c-ink);
 }
 
-:focus-visible { outline: 2px solid var(--c-violet); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 // Typographie (Inter pour le texte, Montserrat pour les titres et les boutons).
 .small { font: 400 14px/20px var(--f-texte); }
@@ -37,7 +22,7 @@
   font: 600 15px/20px var(--f-titre); cursor: pointer;
   &:disabled { opacity: .45; cursor: not-allowed; }
 }
-.btn-primary { @extend %btn; border: 0; background: var(--c-violet); color: #fff; }
+.btn-primary { @extend %btn; border: 0; background: var(--c-violet); color: var(--principal-texte); }
 .btn-secondary {
   @extend %btn; border: 1px solid var(--c-line-strong); background: var(--c-surface-raised); color: var(--c-ink);
   &:hover:not(:disabled) { background: var(--c-surface-tint); }

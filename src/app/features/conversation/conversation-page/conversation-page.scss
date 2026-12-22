@@ -1,36 +1,45 @@
 @use 'charte';
 
-// La page occupe toute la hauteur disponible sous la topbar (64px) moins le padding du contenu (2 × 32px).
+// Pleine hauteur, sans marge du cadre (classe « plein » du menu) : le fil défile, la saisie reste en bas.
 :host {
   display: flex; flex-direction: column;
-  height: calc(100vh - 128px); min-height: 420px;
+  height: 100vh; min-height: 420px;
   font: 400 16px/24px var(--f-texte);
 }
 
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+// Bandeau : e-mail, offre, thème.
+.bandeau {
+  display: flex; align-items: center; justify-content: flex-end; gap: 16px; min-height: 56px; padding: 6px 32px;
+  background: var(--c-surface-raised); border-bottom: 1px solid var(--c-line); font: 400 14px/20px var(--f-texte);
+  strong { font-weight: 500; }
+}
+.compte { overflow-wrap: anywhere; }
+
 
 // ---------- En-tête de la conversation ----------
 .bar {
-  display: flex; align-items: center; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--c-line);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 32px; padding: 16px 0 12px;
+  border-bottom: 1px solid var(--c-line);
   .title {
-    flex: 1; min-width: 0; font: 600 16px/24px var(--f-titre); color: var(--c-ink);
+    flex: 1; min-width: 0; font: 600 22px/30px var(--f-titre); color: var(--c-ink);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .btn-secondary { min-height: 32px; padding: 4px 16px; font-size: 14px; }
 }
 
-.messages { flex: 1; overflow-y: auto; padding: 24px 0 16px; }
-.column, .dock { width: 100%; max-width: 760px; margin: 0 auto; }
-.column { display: flex; flex-direction: column; gap: 24px; }
+.messages { flex: 1; overflow-y: auto; padding: 24px 32px 16px; }
+.column, .dock { width: 100%; max-width: 720px; margin: 0 auto; }
+.column { display: flex; flex-direction: column; gap: 20px; }
 
 // ---------- Messages ----------
+// « .msg » est aussi l'encadré de message global de la charte : on en neutralise le fond.
 .msg {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 8px;
   color: var(--c-ink);
-  &.user { align-self: flex-end; align-items: flex-end; max-width: 80%; }
+  &.user { align-self: flex-end; align-items: flex-end; max-width: 80%; padding: 0; background: none; border-radius: 0; gap: 4px; }
   &:not(.user) {
-    padding: 16px 20px; border: 1px solid var(--c-line); border-radius: 4px 16px 16px 16px;
-    background: var(--c-surface-raised);
+    gap: 16px; padding: 24px; border: 1px solid var(--c-line); border-radius: 16px;
+    background: var(--c-surface-raised); align-self: stretch;
   }
 }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; font: 400 16px/24px var(--f-texte); }
@@ -38,10 +47,11 @@
 .msg.user .text { padding: 12px 16px; border-radius: 16px; background: var(--c-surface-tint); }
 
 .who {
-  display: flex; align-items: center; gap: 8px;
-  strong { font: 600 14px/20px var(--f-titre); }
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  img { width: 32px; height: 32px; border-radius: 8px; }
+  strong { font: 600 15px/20px var(--f-titre); }
+  .label { font: 400 14px/20px var(--f-texte); }
 }
-.agent-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-violet); flex: none; }
 
 .sys-block { align-self: center; display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 90%; }
 .sys { text-align: center; font: 400 13px/18px var(--f-texte); color: var(--c-ink-muted); }
@@ -92,43 +102,35 @@
 .qcm-q { font: 500 16px/24px var(--f-texte); }
 .nav { align-self: flex-start; }
 
-// ---------- Indicateur de réflexion : seul dégradé de l'écran ----------
-.spark {
-  width: 28px; height: 28px; flex: none; border-radius: 8px;
-  background: var(--c-degrade); transform: rotate(45deg) scale(.8);
-}
-.thinking { display: flex; align-items: flex-start; gap: 12px; }
-.spark.live { width: 20px; height: 20px; border-radius: 6px; animation: think 1.6s ease-in-out infinite; }
-@keyframes think {
-  0% { transform: rotate(45deg) scale(.7); }
-  50% { transform: rotate(225deg) scale(1); }
-  100% { transform: rotate(405deg) scale(.7); }
-}
-.thinking-body { flex: 1; display: flex; flex-direction: column; gap: 8px; max-width: 360px; }
-.thinking-text { font: 500 14px/20px var(--f-texte); color: var(--c-ink-muted); }
+// ---------- Réflexion : le losange s'anime ----------
+.thinking { display: flex; align-items: center; gap: 16px; padding: 8px 0; }
+.thinking-body { flex: 1; display: flex; flex-direction: column; gap: 2px; max-width: 420px; }
+.thinking-title { font: 600 15px/20px var(--f-titre); }
+.thinking-text { font: 400 14px/20px var(--f-texte); color: var(--c-ink-muted); }
 .thinking-notice{display:flex;gap:8px;margin:0;padding:10px 12px;border-radius:10px;background:var(--c-surface-tint);font:400 13px/18px var(--f-texte);color:var(--c-ink)}
 .thinking-notice svg{width:16px;height:16px;flex:none;color:var(--c-electrique)}
 .progress { display: block; height: 4px; border-radius: 2px; background: var(--c-surface-tint); overflow: hidden; }
 .progress-fill { display: block; height: 100%; border-radius: 2px; background: var(--c-electrique); transition: width .4s ease; }
 
 // ---------- Zone de saisie ----------
-.dock { display: flex; flex-direction: column; gap: 8px; }
-.dock.center { margin: auto; gap: 24px; }
+.dock { display: flex; flex-direction: column; gap: 8px; padding: 4px 32px 16px; max-width: 784px; }
+.dock.center { margin: auto; gap: 24px; padding: 48px 32px; }
 
 .hello {
-  display: flex; align-items: center; justify-content: center; gap: 12px; text-align: center;
-  h1 { font: 600 28px/36px var(--f-titre); color: var(--c-ink); }
+  display: flex; align-items: center; justify-content: center; gap: 16px; text-align: center;
+  h1 { font: 600 24px/32px var(--f-titre); color: var(--c-ink); text-wrap: balance; }
 }
+.lecture-seule { padding: 16px; border-radius: 16px; background: var(--c-surface-tint); text-align: center; font: 400 15px/22px var(--f-texte); }
 
 .composer {
-  position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 8px 16px;
-  border: 1px solid var(--c-line); border-radius: 16px; background: var(--c-surface-raised);
-  box-shadow: var(--c-ombre);
+  position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 12px 8px;
+  border: 1px solid var(--c-line-strong); border-radius: 16px; background: var(--c-surface-raised);
+  box-shadow: 0 4px 16px var(--ombre);
   &:focus-within { border-color: var(--c-violet); }
   &.listening { border-color: var(--c-erreur); }
   &.drop { border: 1px dashed var(--c-violet); background: var(--c-surface); }
   textarea {
-    min-height: 28px; max-height: 200px; padding: 4px 0; border: 0; outline: 0;
+    min-height: 28px; max-height: 200px; padding: 4px 8px; border: 0; outline: 0;
     resize: none; background: transparent; color: var(--c-ink); font: 400 16px/24px var(--f-texte);
     &::placeholder { color: var(--c-ink-muted); }
   }
@@ -144,7 +146,7 @@
 
 .tools { display: flex; align-items: center; gap: 4px; }
 .grow { flex: 1; }
-.tool, .send { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border: 0; border-radius: 999px; cursor: pointer; }
+.tool, .send { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; border-radius: 999px; cursor: pointer; }
 .tool {
   background: none; color: var(--c-ink-muted);
   svg { width: 20px; height: 20px; }
@@ -154,11 +156,11 @@
 .tool:disabled { opacity: .35; cursor: not-allowed; background: none; }
 .voice.on { background: var(--c-surface-tint); color: var(--c-violet-texte); }
 
-// Envoyer : le bouton principal de la vue.
+// Envoyer : lavande ; le seul bouton violet de la vue reste celui de la validation.
 .send {
-  background: var(--c-violet); color: #fff;
+  margin-left: 4px; background: var(--c-surface-tint); color: var(--c-ink);
   svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  &:disabled { background: var(--c-surface-tint); color: var(--c-ink-muted); cursor: not-allowed; }
+  &:disabled { color: var(--c-ink-muted); cursor: not-allowed; }
 }
 
 // Barre d'état du dialogue vocal.
@@ -170,10 +172,7 @@
   display: flex; align-items: center; gap: 4px; height: 20px;
   i { width: 3px; height: 6px; border-radius: 2px; background: var(--c-violet); }
   &.on i { animation: wave 1s ease-in-out infinite; }
-  &.on i:nth-child(2) { animation-delay: .15s; }
-  &.on i:nth-child(3) { animation-delay: .3s; }
-  &.on i:nth-child(4) { animation-delay: .45s; }
-  &.on i:nth-child(5) { animation-delay: .6s; }
+  @for $n from 2 through 5 { &.on i:nth-child(#{$n}) { animation-delay: ($n - 1) * .15s; } }
 }
 @keyframes wave { 0%, 100% { height: 6px; } 50% { height: 20px; } }
 @keyframes pulse {
@@ -223,20 +222,27 @@
 // ---------- Suggestions et réponses à choix ----------
 .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; &.start { justify-content: flex-start; } }
 .chip {
-  min-height: 36px; padding: 8px 16px; border: 1px solid var(--c-line-strong); border-radius: 999px;
+  min-height: 44px; padding: 8px 16px; border: 1px solid var(--c-line-strong); border-radius: 999px;
   background: var(--c-surface-raised); color: var(--c-ink); font: 500 14px/20px var(--f-texte); cursor: pointer;
   &:hover:not(:disabled) { background: var(--c-surface-tint); }
   &:disabled { opacity: .45; cursor: not-allowed; }
 }
 
-.disclaimer { text-align: center; font: 400 12px/16px var(--f-texte); color: var(--c-ink-muted); }
+.disclaimer { text-align: center; font: 400 13px/18px var(--f-texte); color: var(--c-ink-muted); }
 
-@media (max-width: 640px) {
+@media (max-width: 760px) {
+  // Sous le bandeau du menu mobile (64 px).
+  :host { height: calc(100dvh - 64px); }
+  .bandeau { min-height: 48px; padding: 4px 16px; }
+  .bar { margin: 0 16px; }
+  .messages { padding: 16px; }
+  .dock { padding: 4px 16px 12px; }
+  .dock.center { padding: 24px 16px; }
   .msg.user { max-width: 92%; }
+  .msg:not(.user) { padding: 16px; }
   .thumb { width: 120px; height: 90px; }
-  .bar { flex-wrap: wrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .spark.live, .mic.on, .wave i, .progress-fill { animation: none !important; transition: none !important; }
+  .mic.on, .wave i, .progress-fill { animation: none !important; transition: none !important; }
 }

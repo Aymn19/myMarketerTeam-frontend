@@ -1,7 +1,4 @@
-<div>
-  <h1>Dashboard</h1>
-  <p class="subtitle">{{ auth.organisation() || 'Votre espace' }} · offre {{ plan.label() }}</p>
-</div>
+<app-entete-page titre="Tableau de bord" [intro]="(auth.organisation() || 'Votre espace') + ' · offre ' + plan.label()" />
 
 @if (error()) {
   <div class="auth-err" role="alert">{{ error() }}</div>

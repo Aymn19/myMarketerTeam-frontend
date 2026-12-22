@@ -5,11 +5,12 @@ import { LimitesOffre } from '../../../core/api/modeles';
 import { AuthService } from '../../../core/services/auth.service';
 import { ConversationService } from '../../../core/services/conversation.service';
 import { PlanService } from '../../../core/services/plan.service';
+import { EntetePageComponent } from '../../../shared/entete-page/entete-page.component';
 
 /** Tableau de bord d'accueil : ce que l'offre permet, et où en est l'entreprise ce mois-ci. */
 @Component({
   selector: 'app-dashboard-page',
-  imports: [RouterLink],
+  imports: [RouterLink, EntetePageComponent],
   templateUrl: './dashboard-page.component.html'
 })
 export class DashboardPageComponent {

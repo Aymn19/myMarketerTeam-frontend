@@ -279,6 +279,8 @@ export interface QuestionAccueil {
   cle: string;
   intitule: string;
   aide: string | null;
+  /** « À quoi ça sert » : pourquoi la question est posée. */
+  utilite: string;
   type_reponse: 'texte' | 'choix' | 'nombre' | 'liste' | 'types' | 'local' | 'catalogue';
   choix: string[];
   bloquante: boolean;
@@ -293,8 +295,32 @@ export interface QuestionAccueil {
 export interface ElementConnu {
   cle: string;
   libelle: string;
+  valeur: unknown;
+  /** La valeur mise en phrase, à afficher. */
   texte: string;
-  source: string;
+  source: 'inscription' | 'questionnaire' | string;
+  statut: string;
+  date: string | null;
+}
+
+/** Résumé structuré de l'entreprise, rédigé par Léo (étape « synthese »). */
+export interface StructureResume {
+  synthese: string[];
+  fiche: { element: string; valeur: string | null; statut: 'validee' | 'incomplete' | 'inconnue' }[];
+  a_confirmer: string[];
+}
+
+export interface BilanExigence {
+  minimum: number;
+  retenues: number;
+  en_attente: number;
+  manquantes: number;
+}
+
+/** Lecture à voix haute d'une question (GET /accueil/lectures/{tache_id}). */
+export interface LectureQuestion {
+  etat: 'en_cours' | 'prete' | 'echec';
+  url: string | null;
 }
 
 export interface ImageAccueil {
@@ -329,12 +355,201 @@ export interface EtatAccueil {
   connu: ElementConnu[];
   question: QuestionAccueil | null;
   questions: QuestionAccueil[];
+  maximum_questions: number;
   en_attente_modele: boolean;
-  exigences_images: Record<string, { minimum: number; retenues: number; en_attente: number; manquantes: number }>;
+  exigences_images: Record<string, BilanExigence>;
   images: ImageAccueil[];
   catalogue: ArticleCatalogue[];
-  resume: { texte: string; modele: string | null } | null;
+  /** `modele` est technique : jamais affiché. */
+  resume: { texte: string; structure?: StructureResume | null; modele?: string | null } | null;
   corrections: string[];
   raisons_blocage: string[];
   valide: boolean;
+}
+
+// ---------- Documents (UT-05) ----------
+
+export type EtatDocument = 'brouillon' | 'en_revue' | 'valide' | 'refuse';
+
+export interface DocumentVue {
+  id: string;
+  nature: 'document' | 'charte';
+  titre: string;
+  /** Code de l'agent auteur (libellé dans le catalogue /agents). */
+  agent: string;
+  conversation_id: string;
+  etat: EtatDocument;
+  version: number | null;
+  format: 'pdf' | 'md' | 'ecran';
+  en_preparation: boolean;
+  /** Pourquoi la dernière version n'a pas été produite. */
+  erreur: string | null;
+  motif_refus: string | null;
+  cree_le: string;
+  modifie_le: string;
+}
+
+/** PDF du mois : limite null = sans limite ; 0 = documents en texte (.md). */
+export interface QuotaDocuments {
+  offre: string;
+  limite: number | null;
+  utilises: number;
+  /** Offre à proposer quand le quota est épuisé. */
+  offre_superieure: string | null;
+}
+
+export interface ListeDocuments {
+  documents: DocumentVue[];
+  quota: QuotaDocuments;
+}
+
+/** Bloc du contenu d'un document (format_document.py). */
+export type BlocDocument =
+  | { type: 'texte'; texte: string }
+  | { type: 'tableau'; titre?: string | null; colonnes: string[]; lignes: string[][] }
+  | { type: 'schema'; titre: string; forme: string; noeuds: { id: string; libelle: string }[];
+      liens: { de: string; vers: string; libelle?: string | null }[] }
+  | { type: 'graphique'; titre: string; forme: string; donnees: string };
+
+export interface ContenuDocument {
+  titre?: string;
+  sous_titre?: string | null;
+  sections?: { titre: string; blocs: BlocDocument[] }[];
+}
+
+export interface DocumentComplet extends DocumentVue {
+  contenu: ContenuDocument;
+  url: string | null;
+  telechargeable: boolean;
+  revisions_restantes: number;
+}
+
+// ---------- Publications (UT-06) ----------
+
+export type Reseau = 'facebook' | 'tiktok';
+export type EtatPublication = 'brouillon' | 'a_valider' | 'planifiee' | 'en_cours' | 'publiee' | 'echouee' | 'annulee';
+export type Confidentialite = 'PUBLIC_TO_EVERYONE' | 'MUTUAL_FOLLOW_FRIENDS' | 'FOLLOWER_OF_CREATOR' | 'SELF_ONLY';
+
+export interface ReglagesPublication {
+  /** Vide tant que la personne n'a pas choisi (TikTok) ; PUBLIC_PAGE pour une Page Facebook. */
+  confidentialite: string;
+  commentaires_fermes: boolean;
+  duo_ferme: boolean;
+  collage_ferme: boolean;
+  contenu_de_marque: boolean;
+  promotion_propre: boolean;
+  genere_par_ia: boolean;
+  couverture_ms: number | null;
+}
+
+export interface ControleMarque {
+  resultat: 'conforme' | 'alerte' | 'bloquant';
+  motifs: string[];
+  texte_image: string | null;
+}
+
+export interface Publication {
+  id: string;
+  reseau: Reseau;
+  texte: string;
+  media_id: string;
+  media_type: 'photo' | 'video';
+  media_lien: string;
+  duree_s: number | null;
+  reglages: ReglagesPublication;
+  etat: EtatPublication;
+  /** agent, utilisateur ou import_test. */
+  origine: string;
+  prevue_le: string;
+  reprogrammee: boolean;
+  consentement: boolean;
+  valide_le: string | null;
+  motif_refus: string | null;
+  ids_publics: string[];
+  publiee_le: string | null;
+  erreur: string | null;
+  urgente?: boolean;
+  controle_marque?: ControleMarque | null;
+}
+
+export interface ValidationUrgente {
+  id: string;
+  publication: Publication;
+  motif_urgence: string;
+  /** Publication immédiate demandée : la validation publie tout de suite. */
+  forcer: boolean;
+  expire_le: string;
+}
+
+export interface Tentative {
+  version: number;
+  etape: string;
+  reussie: boolean;
+  code: string | null;
+  message: string | null;
+  log_id: string | null;
+  details: Record<string, unknown>;
+  le: string;
+}
+
+export interface MediaDepose {
+  media_id: string;
+  famille: 'photo' | 'video';
+  type: string;
+  taille: number;
+  duree_s: number | null;
+  lien: string;
+}
+
+/** Choix permis par le compte TikTok connecté. */
+export interface CreateurTikTok {
+  pseudo: string;
+  nom_affiche: string;
+  avatar: string | null;
+  confidentialites: string[];
+  commentaires_fermes: boolean;
+  duo_ferme: boolean;
+  collage_ferme: boolean;
+  duree_video_max_s: number;
+}
+
+/** jours : 0 = lundi … 6 = dimanche (OpenAPI) ; heure HH:MM. */
+export interface Creneau {
+  jours: number[];
+  heure: string;
+}
+
+export interface CreneauxReseau {
+  reseau: Reseau;
+  creneaux: Creneau[];
+  origine: 'strategie' | 'defaut';
+  prochain: string | null;
+}
+
+export interface PropositionCreneaux {
+  id: string;
+  reseau: Reseau;
+  creneaux: Creneau[];
+  statut: 'propose' | 'valide' | 'remplace' | 'refuse';
+  source: 'agent' | 'utilisateur';
+  /** Code de l'agent qui propose. */
+  propose_par: string | null;
+  valide_le: string | null;
+  cree_le: string | null;
+}
+
+export interface EtatCreneaux {
+  en_vigueur: CreneauxReseau[];
+  propositions: PropositionCreneaux[];
+}
+
+export interface CompteReseau {
+  reseau: Reseau;
+  application_configuree: boolean;
+  connecte: boolean;
+  statut: 'connecte' | 'expire' | null;
+  nom_affiche: string | null;
+  connecte_le: string | null;
+  page_id?: string | null;
+  pages?: { id: string; nom: string; peut_publier: boolean }[];
 }

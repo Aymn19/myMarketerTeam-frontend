@@ -1,0 +1,142 @@
+<div><a class="retour" [routerLink]="retour()"><app-icone nom="action-retour" [taille]="20" />Publications</a></div>
+
+<header class="rang entre entete">
+  <h1>{{ modification() ? 'Modifier la publication' : 'Créer une publication' }}</h1>
+  <app-bouton-theme />
+</header>
+
+@if (!droits.ecrire()) {
+  <div class="msg"><app-icone nom="statut-information" [taille]="20" /><span>Votre accès permet de lire les publications, pas d'en créer.</span></div>
+} @else if (chargement()) {
+  <div class="carte" aria-busy="true"><span class="petit muet" role="status">Chargement…</span></div>
+} @else if (erreurChargement()) {
+  <div class="msg er" role="alert"><app-icone nom="statut-echec" [taille]="20" /><span>{{ erreurChargement() }}</span></div>
+} @else {
+  <form class="deux" (ngSubmit)="enregistrer()">
+    <div class="pile colonne">
+      <section class="carte" aria-labelledby="t-contenu">
+        <h2 id="t-contenu">Contenu</h2>
+
+        <div class="pile serre-8">
+          <span class="etiquette" id="l-reseau">Réseau</span>
+          <div class="rang serre-8" role="group" aria-labelledby="l-reseau">
+            @for (r of reseaux; track r) {
+              @if (inclus(r)) {
+                <button type="button" class="puce" [attr.aria-pressed]="reseau() === r" [disabled]="modification() && reseau() !== r"
+                        (click)="choisirReseau(r)">{{ nomReseau(r) }}</button>
+              } @else {
+                <span class="rang serre-8 exclu"><span class="puce inactive" aria-disabled="true">{{ nomReseau(r) }}</span>
+                  <span class="badge">Non inclus dans votre offre</span></span>
+              }
+            }
+          </div>
+          @if (nonConnecte()) {
+            <div class="msg al petit"><app-icone nom="statut-echec" [taille]="20" />
+              <span>{{ reseau() === 'tiktok' ? 'Connectez d’abord le compte TikTok de l’entreprise.' : 'Connectez d’abord la Page Facebook de l’entreprise.' }}</span>
+              <a routerLink="/publications/reseaux">Réseaux connectés</a></div>
+          }
+        </div>
+
+        <label class="champ">Texte
+          <textarea class="saisie" rows="5" name="texte" maxlength="2200" dir="auto" [ngModel]="texte()" (ngModelChange)="texte.set($event)"
+                    aria-describedby="compte-texte"></textarea>
+          <span class="petit muet aide" id="compte-texte">{{ texte().length }} / 2 200</span>
+        </label>
+
+        <div class="pile serre-8">
+          <span class="etiquette">Média</span>
+          @if (media(); as m) {
+            <div class="apercu">
+              @if (m.famille === 'video') {
+                <video [src]="m.lien" controls preload="metadata" aria-label="Vidéo de la publication"></video>
+              } @else {
+                <img [src]="m.lien" alt="Photo de la publication">
+              }
+              <span class="petit muet">{{ m.famille === 'video' ? 'Vidéo' + (m.duree_s != null ? ', ' + duree(m.duree_s) : '') : 'Photo' }}</span>
+              <button type="button" class="btn" [disabled]="depot()" (click)="champFichier.click()">Changer de fichier</button>
+            </div>
+          } @else {
+            <div class="depot" (dragover)="$event.preventDefault()" (drop)="lacher($event)">
+              <app-icone nom="action-televerser" [taille]="24" />
+              <span class="muet">Déposez une photo ou une vidéo ici</span>
+              @if (reseau() === 'tiktok' && createur(); as c) {
+                <span class="petit muet">Durée maximale permise par votre compte TikTok : {{ c.duree_video_max_s >= 60 ? (c.duree_video_max_s / 60 | number:'1.0-1') + ' min' : c.duree_video_max_s + ' s' }}</span>
+              }
+              <button type="button" class="btn" [disabled]="depot()" (click)="champFichier.click()">Choisir un fichier</button>
+            </div>
+          }
+          <input #champFichier type="file" class="sr-only" tabindex="-1" aria-hidden="true" [accept]="formats" (change)="choisir($event)">
+          @if (depot()) { <span class="petit muet" role="status">Envoi du fichier…</span> }
+          @if (erreurMedia()) { <span class="petit err" role="alert">{{ erreurMedia() }}</span> }
+          @if (tropLongue()) {
+            <span class="petit err" role="alert">Cette vidéo dure {{ duree(media()!.duree_s) }} : votre compte TikTok accepte {{ duree(createur()!.duree_video_max_s) }} au plus.</span>
+          }
+        </div>
+      </section>
+
+      @if (reseau() === 'tiktok' && createur(); as c) {
+        <section class="carte" aria-labelledby="t-tiktok">
+          <div class="rang entre">
+            <h2 id="t-tiktok">Réglages TikTok</h2>
+            <span class="rang serre-8 profil">
+              <span class="avatar">@if (c.avatar) { <img [src]="c.avatar" alt=""> } @else { {{ initiale(c.nom_affiche) }} }</span>
+              <span>{{ c.nom_affiche }} <span class="muet">&#64;{{ c.pseudo }}</span></span>
+            </span>
+          </div>
+          <label class="champ">Qui peut voir la vidéo
+            <select class="saisie" name="confidentialite" [ngModel]="confidentialite()" (ngModelChange)="confidentialite.set($event)">
+              <option value="">Choisir la confidentialité</option>
+              @for (o of c.confidentialites; track o) { <option [value]="o">{{ confidentialiteNom(o) }}</option> }
+            </select>
+            <span class="petit muet aide">Les choix viennent de votre compte TikTok.</span>
+          </label>
+          <div class="cases">
+            <ng-container *ngTemplateOutlet="caseFermee; context: { nom: 'Commentaires fermés', valeur: commentairesFermes, impose: c.commentaires_fermes }" />
+            @if (media()?.famille !== 'photo') {
+              <ng-container *ngTemplateOutlet="caseFermee; context: { nom: 'Duo fermé', valeur: duoFerme, impose: c.duo_ferme }" />
+              <ng-container *ngTemplateOutlet="caseFermee; context: { nom: 'Collage fermé', valeur: collageFerme, impose: c.collage_ferme }" />
+            }
+            <label class="case"><input type="checkbox" [checked]="genereParIa()" (change)="genereParIa.set($any($event.target).checked)">
+              <span>Vidéo générée par IA</span></label>
+            <label class="case"><input type="checkbox" [checked]="contenuDeMarque()" (change)="contenuDeMarque.set($any($event.target).checked)">
+              <span class="pile serre"><span>Contenu de marque</span><span class="petit muet">Vous faites la promotion d'une autre entreprise.</span></span></label>
+            <label class="case"><input type="checkbox" [checked]="promotionPropre()" (change)="promotionPropre.set($any($event.target).checked)">
+              <span class="pile serre"><span>Promotion propre</span><span class="petit muet">Vous faites la promotion de votre entreprise.</span></span></label>
+          </div>
+          @if (marquePrivee()) {
+            <span class="petit err" role="alert">Un contenu de marque ne peut pas être visible par vous seul : choisissez une autre confidentialité.</span>
+          }
+          @if (media()?.famille === 'video' && media()!.duree_s) {
+            <div class="couverture">
+              <h3>Image de couverture</h3>
+              <label class="champ">Instant de la vidéo : {{ duree(couverture()) }}
+                <input type="range" min="0" [max]="maxCouverture()" step="1" [value]="couverture()"
+                       (input)="couverture.set(+$any($event.target).value)">
+              </label>
+            </div>
+          }
+        </section>
+      }
+    </div>
+
+    <aside class="pile colonne">
+      <section class="carte" aria-labelledby="t-date">
+        <h2 id="t-date">Date et heure</h2>
+        <label class="champ">Date<input class="saisie" type="date" name="date" [ngModel]="date()" (ngModelChange)="date.set($event)"></label>
+        <label class="champ">Heure<input class="saisie" type="time" name="heure" [ngModel]="heure()" (ngModelChange)="heure.set($event)"></label>
+        @if (libelleProchain()) { <p class="petit muet">{{ libelleProchain() }}</p> }
+        @if (modification()) { <p class="petit muet">Une fois modifiée, la publication repart en validation.</p> }
+        @if (erreur()) { <div class="msg er petit" role="alert"><span>{{ erreur() }}</span></div> }
+        <button type="submit" class="btn p" [disabled]="!pret()">Enregistrer la publication</button>
+        <a class="btn" [routerLink]="retour()">Annuler</a>
+      </section>
+    </aside>
+  </form>
+}
+
+<ng-template #caseFermee let-nom="nom" let-valeur="valeur" let-impose="impose">
+  <label class="case">
+    <input type="checkbox" [checked]="impose || valeur()" [disabled]="impose" (change)="valeur.set($any($event.target).checked)">
+    <span class="pile serre"><span>{{ nom }}</span>@if (impose) { <span class="petit muet">Imposé par votre compte TikTok.</span> }</span>
+  </label>
+</ng-template>

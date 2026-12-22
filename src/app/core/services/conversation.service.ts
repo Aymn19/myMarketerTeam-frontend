@@ -62,6 +62,19 @@ export class ConversationService {
     return buckets.filter(g => g.items.length > 0);
   });
 
+  /** Menu « Récents » : les 7 derniers jours d'abord, les plus anciennes sur demande. */
+  recentes = computed(() => this.trier().filter(c => this.age(c) < 7 * DAY));
+  anciennes = computed(() => this.trier().filter(c => this.age(c) >= 7 * DAY));
+
+  private trier() {
+    const time = (c: Conversation) => new Date(c.modifie_le).getTime();
+    return [...this.conversations()].sort((a, b) => time(b) - time(a));
+  }
+
+  private age(c: Conversation) {
+    return new Date().setHours(0, 0, 0, 0) + DAY - new Date(c.modifie_le).getTime();
+  }
+
   constructor() {
     // L'ancienne maquette gardait les conversations dans le navigateur : on efface ce reste.
     try { localStorage.removeItem('mmt.conversations'); } catch { /* stockage indisponible */ }

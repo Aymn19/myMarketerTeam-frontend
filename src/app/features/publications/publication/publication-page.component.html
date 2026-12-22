@@ -1,0 +1,190 @@
+<div><a class="retour" routerLink="/publications"><app-icone nom="action-retour" [taille]="20" />Publications</a></div>
+
+<header class="rang entre entete">
+  <h1>Publication {{ reseau() }}</h1>
+  <app-bouton-theme />
+</header>
+
+@if (message()) {
+  <div class="msg ok" role="status"><app-icone nom="statut-valide" [taille]="20" /><span>{{ message() }}</span></div>
+}
+
+@if (chargement()) {
+  <app-etat-liste etat="chargement" chargement="Chargement de la publication…" />
+} @else if (erreur()) {
+  <app-etat-liste etat="erreur" [message]="erreur()" texteErreur="La publication n'a pas pu être chargée." (reessayer)="charger()" />
+} @else if (pub(); as p) {
+  <div class="deux">
+    <div class="pile colonne">
+      <section class="carte contenu">
+        <div class="media">
+          @if (p.media_type === 'video') {
+            <video [src]="p.media_lien" controls preload="metadata" [attr.aria-label]="'Vidéo de la publication, ' + media(p)"></video>
+          } @else {
+            <span class="vide-media petit muet">Photo de la publication
+              <img [src]="p.media_lien" alt="Photo de la publication" (error)="$any($event.target).remove()">
+            </span>
+          }
+        </div>
+        <div class="pile serre-12">
+          <div class="rang badges">
+            <span class="badge">{{ reseau() }}</span>
+            @if (p.urgente) { <span class="badge er">Urgente</span> }
+            @if (p.reprogrammee) { <span class="badge al">Reprogrammée</span> }
+          </div>
+          <p class="texte" dir="auto">{{ p.texte }}</p>
+        </div>
+      </section>
+
+      <section class="carte" aria-labelledby="t-controle">
+        <div class="rang entre">
+          <h2 id="t-controle">Contrôle de marque</h2>
+          @if (p.controle_marque) { <app-badge-etat domaine="controleMarque" [valeur]="p.controle_marque.resultat" /> }
+        </div>
+        @if (p.controle_marque; as c) {
+          @if (c.motifs.length) {
+            <ul class="motifs">@for (m of c.motifs; track $index) { <li>{{ m }}</li> }</ul>
+          }
+          @if (c.texte_image) {
+            <div class="msg lu petit"><span class="pile serre"><span>Texte lu sur l'image</span><span>{{ c.texte_image }}</span></span></div>
+          }
+        } @else {
+          <p class="muet">Pas encore contrôlée : le contrôle a lieu avant la validation.</p>
+        }
+      </section>
+
+      <section class="carte" aria-labelledby="t-tentatives">
+        <h2 id="t-tentatives">Tentatives de publication</h2>
+        @if (tentatives() === null) {
+          <p class="petit muet" role="status">Chargement des tentatives…</p>
+        } @else if (!tentatives()!.length) {
+          <p class="muet">Aucune tentative pour le moment.</p>
+        } @else {
+          <div class="defil">
+            <table class="tableau">
+              <thead><tr><th scope="col">Version</th><th scope="col">Étape</th><th scope="col">Résultat</th><th scope="col">Message</th><th scope="col">Date</th></tr></thead>
+              <tbody>
+                @for (t of tentatives(); track $index) {
+                  <tr>
+                    <td>{{ t.version }}</td>
+                    <th scope="row">{{ etape(t.etape) }}</th>
+                    <td><span class="badge" [class.ok]="t.reussie" [class.er]="!t.reussie">{{ t.reussie ? 'Réussie' : 'Échec' }}</span></td>
+                    <td>@if (t.message) { {{ t.message }} @if (t.code) { <span class="muet">{{ t.code }}</span> } } @else { – }</td>
+                    <td>{{ dateHeure(t.le) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        @if (p.reprogrammee) {
+          <p class="petit muet">La publication a été reprogrammée au {{ jour(p.prevue_le) }} à {{ heure(p.prevue_le) }}.</p>
+        }
+      </section>
+    </div>
+
+    <aside class="pile colonne">
+      <section class="carte" aria-labelledby="t-decision">
+        <div class="rang entre"><h2 id="t-decision">Votre décision</h2><app-badge-etat domaine="publications" [valeur]="p.etat" /></div>
+
+        @if (peutValider()) {
+          <div class="pile serre-12">
+            @if (urgence(); as u) {
+              <div class="msg al petit"><app-icone nom="statut-echec" [taille]="20" />
+                <span>{{ u.motif_urgence }} Votre décision est attendue {{ echeance(u) }}.</span></div>
+              @if (u.forcer) {
+                <div class="msg petit"><app-icone nom="statut-echec" [taille]="20" />
+                  <span><span class="fort">Publication immédiate demandée.</span> Si vous validez, elle part tout de suite, sans attendre le créneau.</span></div>
+              }
+            }
+            @if (bloquant()) {
+              <div class="msg er petit" role="alert"><app-icone nom="statut-bloquant" [taille]="20" />
+                <span>Le contrôle de marque bloque cette publication. Modifiez le texte ou le visuel pour la valider.</span></div>
+            }
+            @if (choisirConfidentialite()) {
+              <label class="champ">Qui peut voir la vidéo
+                <select class="saisie" [ngModel]="confidentialite()" (ngModelChange)="confidentialite.set($event)" name="confidentialite">
+                  <option value="">Choisir la confidentialité</option>
+                  @for (c of createur()?.confidentialites ?? []; track c) { <option [value]="c">{{ confidentialiteNom(c) }}</option> }
+                </select>
+                <span class="aide petit muet">Les choix viennent de votre compte TikTok.</span>
+              </label>
+            }
+            <label class="case accord">
+              <input type="checkbox" [checked]="accord()" (change)="accord.set($any($event.target).checked)">
+              <span>J'accepte que cette publication soit mise en ligne {{ p.reseau === 'tiktok' ? 'sur mon compte TikTok' : 'sur ma page Facebook' }}.</span>
+            </label>
+            <button type="button" class="btn p" [disabled]="!pretAValider()" (click)="valider()"><app-icone nom="action-valider" [taille]="20" />Valider la publication</button>
+            @if (peutRefuser()) {
+              <button type="button" class="btn d" [disabled]="envoi()" (click)="ouvrir('refus')">Refuser</button>
+            }
+          </div>
+        } @else if (validable()) {
+          <div class="msg petit"><app-icone nom="statut-information" [taille]="20" /><span>En attente de validation par un responsable.</span></div>
+        }
+
+        @if (p.etat === 'brouillon' && p.motif_refus) { <p class="petit">Motif : {{ p.motif_refus }}</p> }
+        @switch (p.etat) {
+          @case ('planifiee') {
+            <p>Elle sera mise en ligne le {{ jour(p.prevue_le) }} à {{ heure(p.prevue_le) }}.</p>
+            @if (p.valide_le) { <p class="petit muet">Validée le {{ jour(p.valide_le) }}</p> }
+          }
+          @case ('en_cours') { <p>Elle est en cours de publication sur {{ reseau() }}.</p> }
+          @case ('publiee') { <p>Elle a été publiée le {{ jour(p.publiee_le) }} à {{ heure(p.publiee_le) }}.</p> }
+          @case ('echouee') {
+            <div class="msg er petit" role="alert"><app-icone nom="statut-echec" [taille]="20" /><span>{{ p.erreur || 'La mise en ligne a échoué.' }}</span></div>
+          }
+          @case ('annulee') { <p class="muet">Elle ne sera pas mise en ligne.</p> }
+        }
+        @if (erreurAction() && !fenetre()) { <div class="msg er petit" role="alert"><span>{{ erreurAction() }}</span></div> }
+      </section>
+
+      <section class="carte" aria-labelledby="t-details">
+        <h2 id="t-details">Détails</h2>
+        <dl class="infos">
+          <dt>Réseau</dt><dd>{{ reseau() }}</dd>
+          <dt>Média</dt><dd>{{ media(p) }}</dd>
+          <dt>Date prévue</dt><dd>{{ dateLongue(p.prevue_le) }}</dd>
+          <dt>Publiée le</dt><dd>{{ p.publiee_le ? dateLongue(p.publiee_le) : 'Pas encore' }}</dd>
+          <dt>Origine</dt><dd>{{ origine(p) }}</dd>
+          @if (p.reseau === 'tiktok' && p.reglages.confidentialite) {
+            <dt>Visible par</dt><dd>{{ confidentialiteNom(p.reglages.confidentialite) }}</dd>
+          }
+        </dl>
+        @if (peutModifier() || peutAnnuler()) {
+          <div class="rang">
+            @if (peutModifier()) { <a class="btn" [routerLink]="['/publications', p.id, 'modifier']">Modifier</a> }
+            @if (peutAnnuler()) { <button type="button" class="btn t rouge" (click)="ouvrir('annulation')">Annuler la publication</button> }
+          </div>
+        }
+      </section>
+    </aside>
+  </div>
+}
+
+@if (fenetre(); as f) {
+  <div class="voile">
+    <div class="dialogue" role="dialog" aria-modal="true" aria-labelledby="t-fenetre" aria-describedby="x-fenetre">
+      @if (f === 'refus') {
+        <h2 id="t-fenetre">Refuser cette publication</h2>
+        <p id="x-fenetre">Elle ne sera pas mise en ligne. L'équipe recevra votre motif.</p>
+        <label class="champ">Motif du refus
+          <textarea class="saisie" rows="4" name="motif" maxlength="1000" [ngModel]="motif()" (ngModelChange)="motif.set($event)" autofocus></textarea>
+        </label>
+        @if (erreurAction()) { <div class="msg er" role="alert"><span>{{ erreurAction() }}</span></div> }
+        <div class="rang plein">
+          <button type="button" class="btn d" [disabled]="envoi() || !motif().trim()" (click)="refuser()">Refuser la publication</button>
+          <button type="button" class="btn" [disabled]="envoi()" (click)="fermer()">Annuler</button>
+        </div>
+      } @else {
+        <h2 id="t-fenetre">Annuler cette publication ?</h2>
+        <p id="x-fenetre">Elle ne sera pas mise en ligne. Elle reste visible dans le calendrier, à l'état « Annulée ».</p>
+        @if (erreurAction()) { <div class="msg er" role="alert"><span>{{ erreurAction() }}</span></div> }
+        <div class="rang plein">
+          <button type="button" class="btn d" [disabled]="envoi()" (click)="annuler()">Annuler la publication</button>
+          <button type="button" class="btn" [disabled]="envoi()" (click)="fermer()">Garder</button>
+        </div>
+      }
+    </div>
+  </div>
+}

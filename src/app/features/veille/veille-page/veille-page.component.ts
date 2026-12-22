@@ -6,6 +6,7 @@ import { Api, lireErreur } from '../../../core/api/api';
 import { ConversationService } from '../../../core/services/conversation.service';
 import { PlanService } from '../../../core/services/plan.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { EntetePageComponent } from '../../../shared/entete-page/entete-page.component';
 
 // Dates en français (« mercredi 23 décembre »), pour cet écran.
 registerLocaleData(localeFr);
@@ -43,7 +44,7 @@ export const TYPES: { code: TypeSujet; libelle: string }[] = [
 
 @Component({
   selector: 'app-veille-page',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, EntetePageComponent],
   templateUrl: './veille-page.component.html',
   styleUrl: './veille-page.component.scss'
 })

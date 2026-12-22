@@ -1,10 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ToastService } from '../../../core/services/toast.service';
+import { EntetePageComponent } from '../../../shared/entete-page/entete-page.component';
 
 @Component({
   selector: 'app-contact-page',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, EntetePageComponent],
   templateUrl: './contact-page.component.html'
 })
 export class ContactPageComponent {

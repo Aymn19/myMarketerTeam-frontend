@@ -1,9 +1,10 @@
 import { HttpClient, HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { lireErreur } from './api';
-import { Session, intercepteurJeton } from './session';
+import { Session, accueilRequis, intercepteurJeton } from './session';
 
 describe('Session et intercepteur du jeton', () => {
   let http: HttpClient;
@@ -78,5 +79,43 @@ describe('lireErreur', () => {
 
   it('signale un serveur injoignable', () => {
     expect(lireErreur(new HttpErrorResponse({ status: 0 })).code).toBe('reseau');
+  });
+});
+
+describe('accueilRequis (questionnaire imposé)', () => {
+  let serveur: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    serveur = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => serveur.verify());
+
+  async function verifier(url: string, reponse?: { valide: boolean; corrections: string[] }) {
+    const resultat = TestBed.runInInjectionContext(() =>
+      accueilRequis({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot)) as Promise<boolean | UrlTree>;
+    if (reponse) {
+      await Promise.resolve();
+      serveur.expectOne('/v1/accueil').flush(reponse);
+    }
+    const r = await resultat;
+    return r instanceof UrlTree ? TestBed.inject(Router).serializeUrl(r) : r;
+  }
+
+  it('envoie vers le questionnaire tant qu’il n’est pas validé', async () => {
+    expect(await verifier('/dashboard', { valide: false, corrections: [] })).toBe('/questionnaire');
+    expect(await verifier('/conversation', { valide: false, corrections: [] })).toBe('/questionnaire');
+  });
+
+  it('pendant des corrections, seule la conversation reste ouverte', async () => {
+    expect(await verifier('/conversation/42', { valide: false, corrections: ['cible'] })).toBe(true);
+    expect(await verifier('/veille', { valide: false, corrections: ['cible'] })).toBe('/questionnaire');
+  });
+
+  it('une fois validé, ne redemande plus le serveur', async () => {
+    expect(await verifier('/dashboard', { valide: true, corrections: [] })).toBe(true);
+    expect(TestBed.inject(Session).accueilValide()).toBe(true);
+    expect(await verifier('/veille')).toBe(true);
   });
 });

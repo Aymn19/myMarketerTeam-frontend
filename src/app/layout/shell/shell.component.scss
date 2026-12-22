@@ -1,0 +1,72 @@
+/* Menu latéral : bleu nuit #070A2B en clair comme en sombre (maquette Menu.html). */
+:host{display:flex;min-height:100vh;width:100%}
+
+.barre{
+  --surface-raised:#070A2B;--line:#2E3470;--line-strong:#6C73AE;--ink:#F8FAFF;--ink-muted:#B3B8DE;
+  --lavande:#3B2496;--violet-texte:#FFFFFF;--focus:#00B4FF;
+  flex:none;width:300px;position:sticky;top:0;height:100vh;overflow-y:auto;scrollbar-width:thin;
+  scrollbar-color:#2E3470 transparent;
+  display:flex;flex-direction:column;gap:20px;padding:24px 16px 16px;
+  background:#070A2B;color:var(--ink);font:400 15px/20px var(--f-text);
+}
+:host-context([data-theme="sombre"]) .barre{--ink:#D9DCEA;--ink-muted:#A6ACC8;--lavande:#33296F;--violet-texte:#ECE9FA;--focus:#86BCEB}
+
+.logo-large{display:block;width:100%;height:auto}
+.haut-mobile{display:none}
+.corps-menu{display:flex;flex-direction:column;gap:16px;flex:1}
+
+.organisation{padding:0 12px;display:flex;flex-direction:column;gap:2px}
+.nom-org{font:600 15px/20px var(--f-title);overflow-wrap:anywhere}
+.role{color:var(--ink-muted)}
+
+.groupe{display:flex;flex-direction:column;gap:4px}
+.nav{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:10px;
+  background:transparent;color:var(--ink);text-align:left;text-decoration:none;font:400 15px/20px var(--f-text);cursor:pointer}
+.nav:hover{background:#161A48}
+.nav.ici{background:var(--lavande);color:var(--violet-texte);font-weight:500}
+.nav:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.grandit{flex:1}
+
+.recents-tete{display:flex;align-items:baseline;justify-content:space-between;padding:0 12px 4px}
+.recents-titre{font:600 14px/20px var(--f-title)}
+.recents-periode{font:400 13px/18px var(--f-text);color:var(--ink-muted)}
+.recent{display:flex;padding:12px;font-size:14px}
+.recent-titre{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recents-vide{padding:4px 12px;font:400 13px/18px var(--f-text);color:var(--ink-muted)}
+.plus{min-height:36px;font-size:13px;color:var(--ink-muted)}
+.occupe{width:6px;height:6px;flex:none;border-radius:50%;background:#00B4FF;animation:clignote 1s infinite}
+@keyframes clignote{0%,100%{opacity:.25}50%{opacity:1}}
+
+.parametres{padding-top:16px;border-top:1px solid var(--line)}
+.sous-menu{display:flex;flex-direction:column;margin-left:23px;padding-left:8px;border-left:1px solid var(--line)}
+
+/* Carte de l'offre et du compte : fond clair, ou bleu nuit profond en sombre */
+.carte-offre{
+  --ink:#0B0F3B;--ink-muted:#4A507A;--lavande:#E6E9FF;--violet-texte:#6A2BEF;--focus:#7A3BFF;
+  margin-top:auto;display:flex;flex-direction:column;gap:2px;padding:16px 16px 4px;border-radius:16px;
+  background:var(--lavande);color:var(--ink);
+}
+:host-context([data-theme="sombre"]) .carte-offre{--ink:#D9DCEA;--ink-muted:#A6ACC8;--lavande:#181C42;--violet-texte:#BBADF0;--focus:#86BCEB}
+.offre{font:500 13px/18px var(--f-text);color:var(--violet-texte)}
+.nom{font:600 15px/20px var(--f-title)}
+.email{color:var(--ink-muted);overflow-wrap:anywhere}
+.deconnexion{align-self:flex-start;display:flex;align-items:center;min-height:44px;padding:0;border:0;background:none;
+  color:var(--violet-texte);font:500 14px/20px var(--f-text);text-decoration:underline;cursor:pointer}
+.deconnexion:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.content.plein{padding:0;gap:0}
+
+@media (prefers-reduced-motion:reduce){.occupe{animation:none}}
+
+/* Mobile : bandeau en haut, menu replié derrière un bouton */
+@media (max-width:760px){
+  :host{flex-direction:column}
+  .barre{width:100%;height:auto;position:sticky;top:0;z-index:10;padding:12px 16px;gap:12px;max-height:100vh}
+  .haut-mobile{display:flex;align-items:center;gap:12px}
+  .nom-mobile{flex:1;font:600 16px/24px var(--f-title)}
+  .bouton-menu{width:44px;padding:0;justify-content:center}
+  .logo-large{display:none}
+  .corps-menu[data-ouvert="non"]{display:none}
+  .carte-offre{margin-top:0}
+}

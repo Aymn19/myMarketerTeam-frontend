@@ -7,10 +7,9 @@ import { LienComponent } from './lien.component';
 describe('LienComponent', () => {
   let post: ReturnType<typeof vi.fn>;
 
-  async function ouvrir(jeton: string, mode: 'inscription' | 'changement') {
+  async function ouvrir(jeton: string) {
     const fixture = TestBed.createComponent(LienComponent);
     fixture.componentRef.setInput('jeton', jeton);
-    fixture.componentRef.setInput('mode', mode);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -25,19 +24,14 @@ describe('LienComponent', () => {
     });
   });
 
-  it('confirme l’adresse de l’inscription', async () => {
-    const f = await ouvrir('abc', 'inscription');
-    expect(post).toHaveBeenCalledWith('/inscription/confirmation', { jeton: 'abc' });
+  it('confirme une nouvelle adresse', async () => {
+    const f = await ouvrir('xyz');
+    expect(post).toHaveBeenCalledWith('/moi/email/confirmation', { jeton: 'xyz' });
     expect(f.componentInstance.fait()).toBe(true);
   });
 
-  it('confirme une nouvelle adresse', async () => {
-    await ouvrir('xyz', 'changement');
-    expect(post).toHaveBeenCalledWith('/moi/email/confirmation', { jeton: 'xyz' });
-  });
-
   it('refuse un lien sans jeton sans appeler le serveur', async () => {
-    const f = await ouvrir('', 'inscription');
+    const f = await ouvrir('');
     expect(post).not.toHaveBeenCalled();
     expect(f.componentInstance.error()).toBe('Ce lien est incomplet.');
   });

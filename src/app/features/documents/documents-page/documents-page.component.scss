@@ -1,0 +1,18 @@
+:host{display:flex;flex-direction:column;gap:24px}
+.grand{flex:1 1 260px}
+.bandeau-offre{padding:16px}
+.bloc-quota{gap:12px}
+.fort{font-weight:500}
+.filtres{gap:8px}
+.tableau{min-width:960px}
+.c-titre{width:27%}
+.tableau a,.doc{text-decoration:none}
+.tableau a:hover{text-decoration:underline}
+.note{display:block;margin-top:4px;color:var(--erreur)}
+.cartes{display:none;margin:0;padding:0;list-style:none;flex-direction:column;gap:12px}
+.doc{gap:8px;color:var(--ink);text-decoration:none}
+.titre-doc{font:600 16px/24px var(--f-title)}
+@media (max-width:760px){
+  .bureau{display:none}
+  .cartes{display:flex}
+}
