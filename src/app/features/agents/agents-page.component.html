@@ -1,0 +1,55 @@
+<app-entete-page titre="Agents" intro="Les agents de votre équipe, et ceux que votre offre peut ajouter." />
+
+@switch (etat()) {
+  @case ('chargement') { <app-etat-liste etat="chargement" chargement="Chargement de l'équipe…" /> }
+  @case ('erreur') {
+    <app-etat-liste etat="erreur" [message]="erreur()" texteErreur="L'équipe n'a pas pu être chargée." (reessayer)="charger()" />
+  }
+  @default {
+    <section class="carte offre" aria-labelledby="t-offre">
+      <div class="pile serre">
+        <h2 id="t-offre">Votre offre : {{ droits.libelleOffre() }}</h2>
+        <p class="muet">{{ resume() }}</p>
+      </div>
+      @if (adresseOffres) { <a class="btn" [href]="adresseOffres">Comparer les offres</a> }
+    </section>
+
+    <ng-template #carte let-a>
+      <article class="carte agent" [attr.aria-labelledby]="'a-' + a.code">
+        <div class="tete">
+          <span class="tuile"><app-icone [nom]="a.icone" [taille]="22" /></span>
+          <div class="pile serre">
+            <h3 [id]="'a-' + a.code">{{ a.nom }}</h3>
+            <p class="petit muet">{{ a.phrase }}</p>
+          </div>
+        </div>
+        <div class="pied">
+          <app-badge-etat domaine="agents" [valeur]="a.statut" />
+          @if (a.statut === 'actif' && droits.ecrire()) {
+            <a class="btn" routerLink="/conversation">{{ a.prenom ? 'Écrire à ' + a.prenom : 'Écrire à cet agent' }}<span class="sr-only">, {{ a.nom }}</span></a>
+          }
+        </div>
+        @if (a.statut === 'hors_offre') { <p class="petit">Disponible avec l'offre {{ a.offre }}</p> }
+      </article>
+    </ng-template>
+
+    @if (actifs().length) {
+      <section class="pile" aria-labelledby="t-actifs">
+        <h2 id="t-actifs">Actifs</h2>
+        <div class="grille">@for (a of actifs(); track a.code) { <ng-container *ngTemplateOutlet="carte; context: { $implicit: a }" /> }</div>
+      </section>
+    }
+    @if (horsOffre().length) {
+      <section class="pile" aria-labelledby="t-hors">
+        <h2 id="t-hors">Non inclus dans votre offre</h2>
+        <div class="grille">@for (a of horsOffre(); track a.code) { <ng-container *ngTemplateOutlet="carte; context: { $implicit: a }" /> }</div>
+      </section>
+    }
+    @if (bientot().length) {
+      <section class="pile" aria-labelledby="t-bientot">
+        <h2 id="t-bientot">Bientôt disponibles</h2>
+        <div class="grille">@for (a of bientot(); track a.code) { <ng-container *ngTemplateOutlet="carte; context: { $implicit: a }" /> }</div>
+      </section>
+    }
+  }
+}

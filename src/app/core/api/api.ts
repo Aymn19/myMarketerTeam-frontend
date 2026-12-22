@@ -50,7 +50,22 @@ export class Api {
   supprimer<T>(chemin: string, entetes: Entetes = {}): Promise<T> {
     return firstValueFrom(this.http.delete<T>('/v1' + chemin, { headers: entetes }));
   }
-  /** Dépôt d'un fichier brut en corps de requête PUT (média d'une publication). */
+  /** Fichier renvoyé tel quel par le serveur (logo, charte), lu avec le jeton de la session. */
+  async fichier(chemin: string): Promise<Blob> {
+    try {
+      return await firstValueFrom(this.http.get('/v1' + chemin, { responseType: 'blob' }));
+    } catch (e) {
+      // En mode fichier, l'erreur du serveur arrive elle aussi en fichier : on relit son JSON
+      // pour que `lireErreur` retrouve le code (charte_non_telechargeable, fichier_introuvable…).
+      if (e instanceof HttpErrorResponse && e.error instanceof Blob) {
+        let corps: unknown = null;
+        try { corps = JSON.parse(await e.error.text()); } catch { /* pas du JSON */ }
+        throw new HttpErrorResponse({ error: corps, status: e.status, statusText: e.statusText, url: e.url ?? undefined });
+      }
+      throw e;
+    }
+  }
+  /** Dépôt d'un fichier brut en corps de requête PUT (média d'une publication, logo, charte). */
   deposerFichier<T>(chemin: string, fichier: Blob): Promise<T> {
     return firstValueFrom(this.http.put<T>('/v1' + chemin, fichier));
   }

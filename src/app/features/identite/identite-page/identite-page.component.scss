@@ -1,0 +1,22 @@
+:host{display:flex;flex-direction:column;gap:24px}
+.colonne{gap:24px;min-width:0}
+.sans-cadre{margin:0;padding:0;border:0;min-width:0}
+.champs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.large{grid-column:1 / -1}
+.serre-4{gap:4px}
+.serre-8{gap:8px}
+.aide{color:var(--ink-muted);font-weight:400}
+.etiquette{font:500 14px/20px var(--f-text)}
+.reseau{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) auto;gap:8px;align-items:start}
+.debut{align-self:flex-start}
+.logo{max-width:100%;max-height:160px;object-fit:contain;align-self:flex-start;border-radius:var(--r-10);background:var(--surface);padding:8px}
+.fichier{display:flex;align-items:center;gap:12px;padding:16px;border-radius:var(--r-10);background:var(--lavande);font-size:14px;line-height:20px}
+.grand{flex:1;min-width:0}
+.lien{color:var(--lien);text-decoration:none}
+.lien:hover{text-decoration:underline}
+.separe{padding-top:16px;border-top:1px solid var(--line)}
+@media (max-width:760px){
+  .champs{grid-template-columns:minmax(0,1fr)}
+  .reseau{grid-template-columns:minmax(0,1fr)}
+  .reseau > button{justify-self:start}
+}

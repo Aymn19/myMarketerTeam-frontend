@@ -239,6 +239,14 @@ export interface CreationCharte {
   etat: string;
   etape: string;
   tour: number;
+  /** Un agent prépare l'étape suivante. */
+  au_travail?: boolean;
+  /** Service qui ne répond pas (« Le service qui crée les images »), relance prévue. */
+  attente?: string | null;
+  /** Raison d'un échec, à reprendre avec « Réessayer ». */
+  erreur?: string | null;
+  /** Questions de l'étape « collecte ». */
+  questions?: string[] | null;
   logo_id: string | null;
   revisions_restantes: number;
   corrections_restantes: number;
@@ -552,4 +560,75 @@ export interface CompteReseau {
   connecte_le: string | null;
   page_id?: string | null;
   pages?: { id: string; nom: string; peut_publier: boolean }[];
+}
+
+/** GET /entreprise/fiche : fiche de l'entreprise, lue par l'écran Identité de marque. */
+export interface ReseauSocial {
+  nom: string;
+  url: string;
+}
+
+export interface FicheEntreprise {
+  nom: string;
+  raison_sociale: string | null;
+  forme_juridique: string | null;
+  secteur: string;
+  taille: string | null;
+  matricule: string | null;
+  description: string;
+  fuseau_horaire: string;
+  devise: string;
+  adresse: string | null;
+  complement_adresse: string | null;
+  code_postal: string | null;
+  ville: string | null;
+  pays: string;
+  telephone: string | null;
+  email: string | null;
+  site_web: string | null;
+  page_facebook: string | null;
+  linkedin: string | null;
+  instagram: string | null;
+  autres_reseaux: ReseauSocial[];
+  vision: string | null;
+  valeurs: string | null;
+  objectifs: string | null;
+  mots_interdits: string | null;
+}
+
+export type TitreCode = 'responsable_marketing' | 'analyste' | 'commercial' | 'lecteur';
+
+/** GET /entreprise/collaborateurs */
+export interface Collaborateur {
+  id: string;
+  nom: string;
+  prenom: string;
+  email: string;
+  role_systeme: string | null;
+  titre: TitreCode | null;
+  /** invitation, en_attente_confirmation, actif ou desactive */
+  statut: string;
+  cree_le: string;
+}
+
+/** GET /entreprise/collaborateurs/titres */
+export interface TitreCollaborateur {
+  code: TitreCode;
+  libelle: string;
+  permissions: { code: string; libelle: string }[];
+}
+
+/** GET /equipe : un agent de l'équipe et sa disponibilité pour l'offre de l'entreprise. */
+export interface MembreEquipe {
+  agent: string;
+  role: string;
+  disponible: boolean;
+  /** « hors offre free », « pas encore disponible »… : jamais affichée telle quelle. */
+  raison: string | null;
+  prenom: string | null;
+  couleur: string | null;
+}
+
+export interface VueEquipe {
+  agents: MembreEquipe[];
 }

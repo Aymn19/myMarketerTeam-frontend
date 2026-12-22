@@ -1,0 +1,141 @@
+<app-entete-page titre="Collaborateurs" intro="Les personnes qui travaillent avec votre équipe IA.">
+  @if (droits.administrateur() && etat() === 'pret') {
+    <button type="button" class="btn p" (click)="ouvrirInvitation()"><app-icone nom="action-ajouter" [taille]="20" />Inviter</button>
+  }
+</app-entete-page>
+
+@if (!droits.administrateur()) {
+  <div class="msg"><app-icone nom="statut-non-inclus" [taille]="20" /><span>Seul l'administrateur de l'entreprise gère les collaborateurs.</span></div>
+} @else {
+  @switch (etat()) {
+    @case ('chargement') { <app-etat-liste etat="chargement" chargement="Chargement des collaborateurs…" /> }
+    @case ('erreur') {
+      <app-etat-liste etat="erreur" [message]="erreur()" texteErreur="La liste des collaborateurs n'a pas pu être chargée." (reessayer)="charger()" />
+    }
+    @default {
+      @if (liste().length <= 1) {
+        <app-etat-liste etat="vide" icone="ui-collaborateurs" titreVide="Vous travaillez seul pour le moment"
+                        texteVide="Invitez une personne de votre entreprise : elle reçoit un lien pour activer son compte.">
+          <button type="button" class="btn" (click)="ouvrirInvitation()">Inviter un collaborateur</button>
+        </app-etat-liste>
+      }
+
+      <div class="defil bureau">
+        <table class="tableau">
+          <thead>
+            <tr><th scope="col">Nom</th><th scope="col">Rôle</th><th scope="col">Titre</th><th scope="col">Statut</th>
+              <th scope="col">Ajouté le</th><th scope="col">Actions</th></tr>
+          </thead>
+          <tbody>
+            @for (c of liste(); track c.id) {
+              <tr>
+                <th scope="row"><span class="pile serre"><span>{{ c.prenom }} {{ c.nom }}</span><span class="muet">{{ c.email }}</span></span></th>
+                <td>{{ role(c) }}</td>
+                <td>{{ titreDe(c.titre) }}</td>
+                <td><app-badge-etat domaine="collaborateurs" [valeur]="c.statut" /></td>
+                <td>{{ date(c.cree_le) }}</td>
+                <td><ng-container *ngTemplateOutlet="actions; context: { $implicit: c }" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <ul class="cartes">
+        @for (c of liste(); track c.id) {
+          <li class="carte membre">
+            <span class="rang entre"><span class="fort">{{ c.prenom }} {{ c.nom }}</span><app-badge-etat domaine="collaborateurs" [valeur]="c.statut" /></span>
+            <span class="petit muet">{{ c.email }}</span>
+            <span class="petit">{{ role(c) }} · {{ titreDe(c.titre) }} · ajouté le {{ date(c.cree_le) }}</span>
+            <ng-container *ngTemplateOutlet="actions; context: { $implicit: c }" />
+          </li>
+        }
+      </ul>
+    }
+  }
+}
+
+<ng-template #actions let-c>
+  @let g = gestes(c);
+  @if (g.titre || g.renvoyer || g.desactiver || g.reactiver) {
+    <span class="gestes">
+      @if (g.titre) { <button type="button" class="btn t" (click)="ouvrirTitre(c)">Changer le titre<span class="sr-only"> de {{ c.prenom }} {{ c.nom }}</span></button> }
+      @if (g.renvoyer) {
+        <button type="button" class="btn t" [disabled]="renvoi() === c.id" (click)="renvoyer(c)">Renvoyer l'invitation<span class="sr-only"> à {{ c.prenom }} {{ c.nom }}</span></button>
+      }
+      @if (g.desactiver) { <button type="button" class="btn t rouge" (click)="ouvrirDesactivation(c)">Désactiver<span class="sr-only"> {{ c.prenom }} {{ c.nom }}</span></button> }
+      @if (g.reactiver) { <button type="button" class="btn t" (click)="reactiver(c)">Réactiver<span class="sr-only"> {{ c.prenom }} {{ c.nom }}</span></button> }
+    </span>
+  }
+</ng-template>
+
+<ng-template #choixTitre>
+  <fieldset class="titres">
+    <legend class="etiquette">Titre</legend>
+    @for (t of titres(); track t.code) {
+      <label class="case"><input type="radio" name="titre" [value]="t.code" [checked]="titreChoisi() === t.code" (change)="titreChoisi.set(t.code)">
+        <span>{{ t.libelle }}</span></label>
+    }
+    @if (erreurs().champs['titre']) { <span class="err">{{ erreurs().champs['titre'] }}</span> }
+  </fieldset>
+  @if (permissions().length) {
+    <div class="msg permis">
+      <span class="pile serre"><span class="fort">Ce titre permet :</span>
+        <ul class="liste">@for (p of permissions(); track p.code) { <li>{{ p.libelle }}</li> }</ul></span>
+    </div>
+  }
+</ng-template>
+
+@if (fenetre(); as f) {
+  <div class="voile">
+    <div class="dialogue" role="dialog" aria-modal="true" aria-labelledby="t-fenetre">
+      @switch (f.type) {
+        @case ('inviter') {
+          <h2 id="t-fenetre">Inviter un collaborateur</h2>
+          <p class="muet">Il reçoit un e-mail pour activer son compte. Le lien reste valable 7 jours.</p>
+          <div class="champs">
+            <label class="champ">Prénom
+              <input class="saisie" name="prenom" autocomplete="off" [(ngModel)]="prenom" autofocus
+                     [attr.aria-invalid]="erreurs().champs['prenom'] ? true : null">
+              @if (erreurs().champs['prenom']) { <span class="err">{{ erreurs().champs['prenom'] }}</span> }
+            </label>
+            <label class="champ">Nom
+              <input class="saisie" name="nom" autocomplete="off" [(ngModel)]="nom" [attr.aria-invalid]="erreurs().champs['nom'] ? true : null">
+              @if (erreurs().champs['nom']) { <span class="err">{{ erreurs().champs['nom'] }}</span> }
+            </label>
+          </div>
+          <label class="champ">E-mail
+            <input class="saisie" name="email" type="email" autocomplete="off" [(ngModel)]="email"
+                   [attr.aria-invalid]="erreurs().champs['email'] ? true : null">
+            @if (erreurs().champs['email']) { <span class="err">{{ erreurs().champs['email'] }}</span> }
+          </label>
+          <ng-container *ngTemplateOutlet="choixTitre" />
+          @if (erreurs().message) { <div class="msg er" role="alert"><span>{{ erreurs().message }}</span></div> }
+          <div class="rang plein">
+            <button type="button" class="btn p" [disabled]="envoi()" (click)="inviter()">Envoyer l'invitation</button>
+            <button type="button" class="btn" [disabled]="envoi()" (click)="fermer()">Annuler</button>
+          </div>
+        }
+        @case ('titre') {
+          <h2 id="t-fenetre">Changer le titre de {{ f.c.prenom }} {{ f.c.nom }}</h2>
+          <p class="muet">Ses droits changent aussitôt. Un code reçu par e-mail vous sera demandé.</p>
+          <ng-container *ngTemplateOutlet="choixTitre" />
+          @if (erreurs().message) { <div class="msg er" role="alert"><span>{{ erreurs().message }}</span></div> }
+          <div class="rang plein">
+            <button type="button" class="btn p" [disabled]="envoi() || !titreChoisi()" (click)="changerTitre()">Enregistrer le titre</button>
+            <button type="button" class="btn" [disabled]="envoi()" (click)="fermer()">Annuler</button>
+          </div>
+        }
+        @case ('desactiver') {
+          <h2 id="t-fenetre">Désactiver {{ f.c.prenom }} {{ f.c.nom }} ?</h2>
+          <p>Ses sessions sont fermées aussitôt et il ne peut plus se connecter. Vous pourrez le réactiver à tout moment.</p>
+          @if (erreurs().message) { <div class="msg er" role="alert"><span>{{ erreurs().message }}</span></div> }
+          <div class="rang plein">
+            <button type="button" class="btn d" [disabled]="envoi()" (click)="desactiver()">Désactiver</button>
+            <button type="button" class="btn" [disabled]="envoi()" (click)="fermer()">Garder</button>
+          </div>
+        }
+      }
+    </div>
+  </div>
+}

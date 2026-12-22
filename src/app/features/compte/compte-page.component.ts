@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Api, lireErreur } from '../../core/api/api';
+import { Api } from '../../core/api/api';
+import { Erreurs, SANS_ERREUR, erreursDe } from '../../core/erreurs';
 import { Profil } from '../../core/api/modeles';
 import { Session } from '../../core/api/session';
 import { ADRESSE_OFFRES, Droits, libelleTitre } from '../../core/droits';
@@ -9,21 +10,6 @@ import { EntetePageComponent } from '../../shared/entete-page/entete-page.compon
 import { IconeComponent } from '../../shared/icone/icone.component';
 
 const MOT_DE_PASSE_MIN = 12;
-
-/** Erreurs d'un formulaire : message général et messages par champ (`erreur.champs`). */
-interface Erreurs {
-  message: string;
-  champs: Record<string, string>;
-}
-
-const SANS_ERREUR: Erreurs = { message: '', champs: {} };
-
-function erreursDe(e: unknown): Erreurs {
-  const err = lireErreur(e);
-  const champs: Record<string, string> = {};
-  for (const c of err.champs ?? []) champs[c.champ] = c.message;
-  return { message: err.message, champs };
-}
 
 /**
  * Mon compte : profil (PATCH /moi), mot de passe et adresse e-mail. Les deux derniers

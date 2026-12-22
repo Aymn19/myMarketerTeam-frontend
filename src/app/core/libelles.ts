@@ -55,7 +55,23 @@ export const ETATS = {
     invitation: m('Invitation envoyée', 'al'),
     en_attente_confirmation: m('Invitation envoyée', 'al'),
     actif: m('Actif', 'ok'),
-    desactive: m('Désactivé'),
+    desactive: m('Désactivé', 'er'),
+  },
+  versionsCharte: {
+    brouillon: m('Brouillon'),
+    en_revue: m('À valider', 'al'),
+    validee: m('Validée', 'ok'),
+  },
+  controleLogo: {
+    en_attente_controle: m('Contrôle en cours', 'al'),
+    conforme: m('Conforme', 'ok'),
+    faux: m('Nom mal écrit', 'er'),
+    non_requis: m('Votre fichier'),
+  },
+  agents: {
+    actif: m('Actif', 'ok'),
+    hors_offre: m('Non inclus dans votre offre'),
+    bientot: m('Bientôt disponible'),
   },
   restaurationMode: {
     libre_service: m('En libre-service', 'ok'),

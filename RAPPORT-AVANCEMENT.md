@@ -40,7 +40,11 @@ l'ancienne interface (section 5).
 | Dialogue vocal (activer / désactiver) | ✅ Branché | Préférence `lecture_auto` (`GET/PUT /moi/preferences`) |
 | Dashboard : jetons d'IA du mois, agents, publications, réseaux | ✅ Branché | `GET /entreprise/offre` |
 | Renommer / supprimer une conversation | ❌ Retiré | Le serveur ne le permet pas |
-| Identité, Collaborateurs, Consommation, Restauration, Contact | ⚠️ Encore la maquette | Voir section 7 |
+| Identité de marque : fiche, logo, charte | ✅ Branché (lot 6) | `GET /entreprise/fiche`, `PUT /entreprise/fiche/*`, `GET/PUT /entreprise/logo`, `/entreprise/charte` |
+| Logo et charte créés avec l'équipe | ✅ Nouveau (lot 6) | `GET/POST /charte-logo`, `POST /charte-logo/actions`, `PUT /charte-logo/logo` |
+| Agents | ✅ Nouveau (lot 6) | `GET /equipe`, `GET /agents` |
+| Collaborateurs | ✅ Branché (lot 6) | `/entreprise/collaborateurs`, `…/titres`, `…/{id}`, `…/{id}/invitation` |
+| Consommation, Restauration, Contact | ⚠️ Encore la maquette | Voir section 7 |
 
 ## 3. Choix techniques
 
@@ -568,6 +572,77 @@ captures `2-priorite-1` et `5-offres-et-roles`, document backend 3, OpenAPI.
   - captures en 1440 et 390 px, clair et sombre : Standard, Premium, Free, Analyste,
     lecteur, liste vide, erreur, retour de connexion.
 
+### 22 décembre 2026 : refonte, lot 6 (Identité de marque, Logo et charte, Agents, Collaborateurs)
+
+Source : maquettes `Marque`, `CharteLogo`, `Agents`, `Collaborateurs`, captures `3-priorite-2`
+et `5-offres-et-roles`, documents backend 1 à 3, OpenAPI.
+
+- **Identité de marque** (`/identite`) :
+  - quatre cartes (Entreprise, Adresse, Contact, Marque) remplies par `GET /entreprise/fiche` ;
+  - à l'enregistrement, seules les sections modifiées partent, dans l'ordre organisation,
+    coordonnées, identité ; le nom, la raison sociale et le matricule demandent le code reçu
+    par e-mail (cadenas « Code demandé pour modifier ») ;
+  - contrôles avant envoi : champs obligatoires, téléphone, e-mail, adresses web, autres
+    réseaux (dix au plus) ; le changement de pays propose le fuseau et la devise ;
+  - fichiers : logo et charte lus comme fichiers, avec envoi ou remplacement ; un 404 veut
+    dire « pas encore de fichier » ;
+  - en Free, la charte créée sur la plateforme se lit à l'écran (« Voir la charte ») ;
+  - carte « Pas de logo ni de charte ? » : lance la création avec l'équipe, ou montre
+    l'avancement ;
+  - sans `entreprise:modifier` : bandeau de lecture seule, champs désactivés, aucun envoi ni
+    création proposés.
+- **Logo et charte** (`/identite/charte-logo`, nouvelle page) :
+  - barre en quatre étapes : Questions, Charte, Logo, Charte finale ;
+  - vues : questions de l'agent, première charte (couleurs, polices, ton), trois pistes de
+    logo avec leur contrôle (« Contrôle en cours », « Nom mal écrit »), charte finale à
+    valider, charte validée ;
+  - les gestes viennent de `actions` du serveur : continuer, corriger (avec les corrections
+    restantes), choisir ou garder un logo, déposer son logo, valider, arrêter, reprendre ;
+  - « Léo prépare la suite… » relit l'état toutes les 5 s ; service indisponible ou étape
+    échouée : message et gestes de secours ;
+  - charte validée : PDF à télécharger ou à produire ; en Free, lecture à l'écran ;
+  - en lecture seule : aucun geste, même si le serveur en propose.
+- **Agents** (`/agents`, nouvelle page) :
+  - groupes Actifs, Non inclus dans votre offre, Bientôt disponibles, d'après `GET /equipe` ;
+  - nom, image et phrase fixés dans l'interface : les libellés du serveur citent des
+    modèles (« Stratège (MOM 14B) ») ; le prénom vient de `GET /agents` (« Léo,
+    superviseur ») ;
+  - « Disponible avec l'offre Standard / Premium » pour les agents hors offre ;
+  - « Écrire à … » ouvre une nouvelle conversation, seulement avec `agents:utiliser`.
+- **Collaborateurs** (`/collaborateurs`, réécrite) :
+  - tableau sur ordinateur, cartes sur mobile ;
+  - inviter (prénom, nom, e-mail, titre avec la liste de ce qu'il permet) ;
+  - changer le titre, désactiver (avec confirmation), réactiver : code par e-mail ;
+  - renvoyer l'invitation ;
+  - réservé à l'administrateur ; les autres voient un message.
+- Supprimés (données fictives) : onglets de l'ancienne page Identité, `brand.service`,
+  `members.service`, ancien modèle et anciens composants Collaborateurs.
+- Ajouts communs :
+  - `Api.fichier()` (lecture d'un fichier, avec le code d'erreur relu dans la réponse) ;
+  - `core/erreurs.ts` (contrôles partagés avec Mon compte) ;
+  - libellés : versions de charte, contrôle des logos, agents.
+- En-tête commun sur mobile : le bouton du thème reste à côté du titre quand il y a la
+  place, comme dans les maquettes.
+- Choix et constats à valider :
+  - **on ne peut pas écrire à un agent précis** : `NouveauMessage` n'a pas de champ agent ;
+    « Écrire à cet agent » ouvre une conversation et le superviseur répartit ;
+  - **une invitation ne peut pas être désactivée** : le serveur ignore `actif` tant que le
+    compte n'est pas activé ; le bouton « Désactiver » de la maquette est donc masqué sur
+    les invitations ;
+  - l'offre qui débloque chaque agent vient de la liste fixe du document 1 (aucun champ du
+    serveur, question 14 de `PAGES_ET_CHAMPS`) ;
+  - la liste des formes juridiques est proposée par l'interface ; le serveur accepte un
+    texte libre ;
+  - en attente d'un service, pas de « Réessayer » : le serveur ne le propose qu'après un
+    échec ;
+  - « Comparer les offres » reste masqué tant que `ADRESSE_OFFRES` est vide.
+- Vérifié :
+  - 163 tests verts, dont 23 sur les écrans du lot (les anciens tests des pages fictives
+    sont partis avec elles) ;
+  - build réussi (seul l'avertissement connu sur la taille du style de la conversation) ;
+  - captures en 1440 et 390 px, clair et sombre : Premium, Standard, Free, Analyste, toutes
+    les étapes de la création, liste vide, erreur.
+
 ## 7. Prochaines étapes
 
 1. **Démarrer la plateforme et tester de bout en bout :**
@@ -577,13 +652,10 @@ captures `2-priorite-1` et `5-offres-et-roles`, document backend 3, OpenAPI.
    - dictée ;
    - dialogue vocal ;
    - déconnexion.
-2. **Brancher les écrans encore en maquette.** Ils affichent toujours des données fictives
-   (services `brand`, `members`…) :
+2. **Brancher les écrans encore en maquette.** Ils affichent toujours des données fictives :
 
    | Écran | API |
    |---|---|
-   | Identité de marque | `/entreprise/fiche/*`, logo, charte |
-   | Collaborateurs | `/entreprise/collaborateurs` ; 4 titres fixes, désactivation seulement |
    | Consommation | `/entreprise/offre`, `/images/limites` |
    | Restauration | `/sauvegardes` |
    | Contact | `POST /contact` |

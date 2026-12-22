@@ -1,0 +1,277 @@
+<app-entete-page titre="Identité de marque" intro="Les informations que votre équipe utilise pour parler en votre nom." />
+
+@if (etat() === 'chargement') {
+  <app-etat-liste etat="chargement" chargement="Chargement de la fiche de l'entreprise…" />
+} @else if (etat() === 'erreur') {
+  <app-etat-liste etat="erreur" [message]="erreurChargement()" texteErreur="La fiche de l'entreprise n'a pas pu être chargée."
+                  (reessayer)="charger()" />
+} @else {
+  @if (!modifiable()) {
+    <div class="msg"><app-icone nom="statut-non-inclus" [taille]="20" />
+      <span>Vous consultez ces informations. Seul l'administrateur de l'entreprise peut les modifier.</span></div>
+  }
+  @if (message()) {
+    <div class="msg ok" role="status"><app-icone nom="statut-valide" [taille]="20" /><span>{{ message() }}</span></div>
+  }
+
+  <div class="deux">
+    <fieldset class="pile colonne sans-cadre" [disabled]="!modifiable() || envoi()">
+      <legend class="sr-only">Fiche de l'entreprise</legend>
+
+      <section class="carte" aria-labelledby="t-entreprise">
+        <h2 id="t-entreprise">Entreprise</h2>
+        <div class="champs">
+          <label class="champ"><span class="rang serre-4">Nom <app-icone nom="statut-non-inclus" [taille]="16" /></span>
+            <input class="saisie" name="nom" maxlength="200" [(ngModel)]="f.nom" autocomplete="organization"
+                   [attr.aria-invalid]="erreur('nom') ? true : null" aria-describedby="a-nom">
+            @if (erreur('nom')) { <span class="err" id="a-nom">{{ erreur('nom') }}</span> }
+            @else if (modifiable()) { <span class="aide" id="a-nom">Code demandé pour modifier</span> }
+          </label>
+          <label class="champ"><span class="rang serre-4">Raison sociale <app-icone nom="statut-non-inclus" [taille]="16" /></span>
+            <input class="saisie" name="raison_sociale" maxlength="200" [(ngModel)]="f.raison_sociale"
+                   [attr.aria-invalid]="erreur('raison_sociale') ? true : null" aria-describedby="a-raison">
+            @if (erreur('raison_sociale')) { <span class="err" id="a-raison">{{ erreur('raison_sociale') }}</span> }
+            @else if (modifiable()) { <span class="aide" id="a-raison">Code demandé pour modifier</span> }
+          </label>
+          <label class="champ"><span class="rang serre-4">Matricule <app-icone nom="statut-non-inclus" [taille]="16" /></span>
+            <input class="saisie" name="matricule" maxlength="50" [(ngModel)]="f.matricule"
+                   [attr.aria-invalid]="erreur('matricule') ? true : null" aria-describedby="a-matricule">
+            @if (erreur('matricule')) { <span class="err" id="a-matricule">{{ erreur('matricule') }}</span> }
+            @else if (modifiable()) { <span class="aide" id="a-matricule">Code demandé pour modifier</span> }
+          </label>
+          <label class="champ">Forme juridique
+            <select class="saisie" name="forme_juridique" [(ngModel)]="f.forme_juridique">
+              <option value="">Non précisée</option>
+              @for (x of formes; track x) { <option [value]="x">{{ x }}</option> }
+              @if (f.forme_juridique && !formes.includes(f.forme_juridique)) { <option [value]="f.forme_juridique">{{ f.forme_juridique }}</option> }
+            </select>
+          </label>
+          <label class="champ">Secteur
+            <select class="saisie" name="secteur" [(ngModel)]="f.secteur" [attr.aria-invalid]="erreur('secteur') ? true : null">
+              @for (x of secteursProposes(); track x) { <option [value]="x">{{ x }}</option> }
+            </select>
+            @if (erreur('secteur')) { <span class="err">{{ erreur('secteur') }}</span> }
+          </label>
+          <label class="champ">Taille
+            <select class="saisie" name="taille" [(ngModel)]="f.taille">
+              <option value="">Non précisée</option>
+              @for (x of taillesProposees(); track x) { <option [value]="x">{{ x }}</option> }
+            </select>
+          </label>
+          <label class="champ large">Description
+            <textarea class="saisie" name="description" rows="3" maxlength="5000" [(ngModel)]="f.description"
+                      placeholder="Ce que vous faites, pour qui, et ce qui vous distingue."
+                      [attr.aria-invalid]="erreur('description') ? true : null" aria-describedby="a-description"></textarea>
+            @if (erreur('description')) { <span class="err" id="a-description">{{ erreur('description') }}</span> }
+          </label>
+        </div>
+      </section>
+
+      <section class="carte" aria-labelledby="t-adresse">
+        <h2 id="t-adresse">Adresse</h2>
+        <div class="champs">
+          <label class="champ large">Adresse
+            <input class="saisie" name="adresse" maxlength="300" autocomplete="street-address" [(ngModel)]="f.adresse"
+                   [attr.aria-invalid]="erreur('adresse') ? true : null" aria-describedby="a-adresse">
+            @if (erreur('adresse')) { <span class="err" id="a-adresse">{{ erreur('adresse') }}</span> }
+          </label>
+          <label class="champ">Complément
+            <input class="saisie" name="complement_adresse" maxlength="300" placeholder="Bâtiment, étage" [(ngModel)]="f.complement_adresse">
+          </label>
+          <label class="champ">Code postal
+            <input class="saisie" name="code_postal" maxlength="20" autocomplete="postal-code" [(ngModel)]="f.code_postal">
+          </label>
+          <label class="champ">Ville
+            <input class="saisie" name="ville" maxlength="100" autocomplete="address-level2" [(ngModel)]="f.ville"
+                   [attr.aria-invalid]="erreur('ville') ? true : null" aria-describedby="a-ville">
+            @if (erreur('ville')) { <span class="err" id="a-ville">{{ erreur('ville') }}</span> }
+          </label>
+          <label class="champ">Pays
+            <select class="saisie" name="pays" [ngModel]="f.pays" (ngModelChange)="changerPays($event)">
+              @for (p of pays(); track p.code) { <option [value]="p.code">{{ p.nom }}</option> }
+            </select>
+          </label>
+          <label class="champ">Fuseau horaire
+            <select class="saisie" name="fuseau_horaire" [(ngModel)]="f.fuseau_horaire">
+              @for (x of fuseaux(); track x.code) { <option [value]="x.code">{{ x.nom }}</option> }
+            </select>
+          </label>
+          <label class="champ">Devise
+            <select class="saisie" name="devise" [(ngModel)]="f.devise">
+              @for (x of devises(); track x.code) { <option [value]="x.code">{{ x.nom }}</option> }
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section class="carte" aria-labelledby="t-contact">
+        <h2 id="t-contact">Contact</h2>
+        <div class="champs">
+          <label class="champ">Téléphone
+            <input class="saisie" name="telephone" type="tel" autocomplete="tel" [(ngModel)]="f.telephone"
+                   [attr.aria-invalid]="erreur('telephone') ? true : null" aria-describedby="a-telephone">
+            @if (erreur('telephone')) { <span class="err" id="a-telephone">{{ erreur('telephone') }}</span> }
+          </label>
+          <label class="champ">E-mail
+            <input class="saisie" name="email" type="email" autocomplete="email" [(ngModel)]="f.email"
+                   [attr.aria-invalid]="erreur('email') ? true : null" aria-describedby="a-email">
+            @if (erreur('email')) { <span class="err" id="a-email">{{ erreur('email') }}</span> }
+          </label>
+          <label class="champ">Site web
+            <input class="saisie" name="site_web" type="url" placeholder="https://" [(ngModel)]="f.site_web"
+                   [attr.aria-invalid]="erreur('site_web') ? true : null" aria-describedby="a-site">
+            @if (erreur('site_web')) { <span class="err" id="a-site">{{ erreur('site_web') }}</span> }
+          </label>
+          <label class="champ">Facebook
+            <input class="saisie" name="page_facebook" type="url" placeholder="https://" [(ngModel)]="f.page_facebook"
+                   [attr.aria-invalid]="erreur('page_facebook') ? true : null" aria-describedby="a-facebook">
+            @if (erreur('page_facebook')) { <span class="err" id="a-facebook">{{ erreur('page_facebook') }}</span> }
+          </label>
+          <label class="champ">LinkedIn
+            <input class="saisie" name="linkedin" type="url" placeholder="https://" [(ngModel)]="f.linkedin"
+                   [attr.aria-invalid]="erreur('linkedin') ? true : null" aria-describedby="a-linkedin">
+            @if (erreur('linkedin')) { <span class="err" id="a-linkedin">{{ erreur('linkedin') }}</span> }
+          </label>
+          <label class="champ">Instagram
+            <input class="saisie" name="instagram" type="url" placeholder="https://" [(ngModel)]="f.instagram"
+                   [attr.aria-invalid]="erreur('instagram') ? true : null" aria-describedby="a-instagram">
+            @if (erreur('instagram')) { <span class="err" id="a-instagram">{{ erreur('instagram') }}</span> }
+          </label>
+        </div>
+        <div class="pile serre-8" role="group" aria-labelledby="t-autres">
+          <span class="etiquette" id="t-autres">Autres réseaux</span>
+          @for (r of f.autres; track $index; let i = $index) {
+            <div class="reseau">
+              <label class="champ"><span class="sr-only">Nom du réseau {{ i + 1 }}</span>
+                <input class="saisie" [name]="'autre-nom-' + i" maxlength="50" placeholder="Nom du réseau" [(ngModel)]="r.nom"
+                       [attr.aria-invalid]="erreur('autres_reseaux.' + i + '.nom') ? true : null">
+                @if (erreur('autres_reseaux.' + i + '.nom')) { <span class="err">{{ erreur('autres_reseaux.' + i + '.nom') }}</span> }
+              </label>
+              <label class="champ"><span class="sr-only">Adresse du réseau {{ i + 1 }}</span>
+                <input class="saisie" [name]="'autre-url-' + i" type="url" placeholder="https://" [(ngModel)]="r.url"
+                       [attr.aria-invalid]="erreur('autres_reseaux.' + i + '.url') ? true : null">
+                @if (erreur('autres_reseaux.' + i + '.url')) { <span class="err">{{ erreur('autres_reseaux.' + i + '.url') }}</span> }
+              </label>
+              @if (modifiable()) {
+                <button type="button" class="rond" [attr.aria-label]="'Retirer le réseau ' + (i + 1)" (click)="retirerReseau(i)">
+                  <app-icone nom="action-fermer" [taille]="18" /></button>
+              }
+            </div>
+          }
+          @if (modifiable() && f.autres.length < 10) {
+            <button type="button" class="btn t debut" (click)="ajouterReseau()"><app-icone nom="action-ajouter" [taille]="20" />Ajouter un réseau</button>
+          }
+        </div>
+      </section>
+
+      <section class="carte" aria-labelledby="t-marque">
+        <div class="pile serre">
+          <h2 id="t-marque">Marque</h2>
+          <p class="muet">Votre équipe suit ces repères dans chaque texte et chaque visuel.</p>
+        </div>
+        <div class="champs">
+          <label class="champ large">Vision
+            <textarea class="saisie" name="vision" rows="3" maxlength="5000" placeholder="Où vous voulez emmener votre entreprise." [(ngModel)]="f.vision"></textarea>
+          </label>
+          <label class="champ">Valeurs
+            <textarea class="saisie" name="valeurs" rows="3" maxlength="5000" placeholder="Ce qui guide vos choix." [(ngModel)]="f.valeurs"></textarea>
+          </label>
+          <label class="champ">Objectifs
+            <textarea class="saisie" name="objectifs" rows="3" maxlength="5000" placeholder="Ce que vous voulez atteindre cette année." [(ngModel)]="f.objectifs"></textarea>
+          </label>
+          <label class="champ large">Mots interdits
+            <textarea class="saisie" name="mots_interdits" rows="2" maxlength="5000"
+                      placeholder="Les mots que votre équipe ne doit jamais employer, séparés par des virgules." [(ngModel)]="f.mots_interdits"></textarea>
+          </label>
+        </div>
+      </section>
+    </fieldset>
+
+    <aside class="pile colonne">
+      <section class="carte" aria-labelledby="t-fichiers">
+        <h2 id="t-fichiers">Fichiers</h2>
+
+        <div class="pile serre-8">
+          <h3>Logo</h3>
+          @switch (logo().etat) {
+            @case ('chargement') { <p class="petit muet">Chargement du logo…</p> }
+            @case ('absent') { <p class="petit muet">Pas encore de logo.</p> }
+            @case ('erreur') { <p class="petit muet">Le logo n'a pas pu être affiché.</p> }
+          }
+          @if (logo(); as l) {
+            @if (l.etat === 'present') { <img class="logo" [src]="l.lien" alt="Logo de l'entreprise"> }
+          }
+          @if (modifiable()) {
+            <button type="button" class="btn debut" [disabled]="depot() !== null" (click)="champLogo.click()">
+              {{ depot() === 'logo' ? 'Envoi…' : logo().etat === 'present' ? 'Remplacer le logo' : 'Envoyer un logo' }}</button>
+            <input #champLogo type="file" hidden accept="image/png,image/jpeg,image/webp" (change)="deposer('logo', champLogo)">
+            <span class="petit muet">PNG, JPEG ou WEBP, 5 Mo au plus.</span>
+          }
+        </div>
+
+        <div class="pile serre-8">
+          <h3>Charte</h3>
+          @switch (charte().etat) {
+            @case ('chargement') { <p class="petit muet">Chargement de la charte…</p> }
+            @case ('absent') { <p class="petit muet">Pas encore de charte.</p> }
+            @case ('erreur') { <p class="petit muet">La charte n'a pas pu être lue.</p> }
+            @case ('ecran') {
+              <p class="petit muet">Dans l'offre Free, la charte se consulte sur la plateforme ; l'offre Standard permet de la télécharger en PDF.</p>
+              <a class="lien" routerLink="/identite/charte-logo">Voir la charte</a>
+            }
+          }
+          @if (charte(); as c) {
+            @if (c.etat === 'present') {
+              <div class="fichier">
+                <app-icone nom="ui-documents" [taille]="20" />
+                <span class="grand">Charte graphique ({{ c.type === 'application/pdf' ? 'PDF' : 'image' }})</span>
+                <a class="lien" [href]="c.lien" target="_blank" rel="noopener">Ouvrir<span class="sr-only"> la charte graphique</span></a>
+              </div>
+            }
+          }
+          @if (modifiable() && charte().etat !== 'ecran') {
+            <button type="button" class="btn debut" [disabled]="depot() !== null" (click)="champCharte.click()">
+              {{ depot() === 'charte' ? 'Envoi…' : charte().etat === 'present' ? 'Remplacer la charte' : 'Envoyer une charte' }}</button>
+            <input #champCharte type="file" hidden accept="application/pdf,image/png,image/jpeg" (change)="deposer('charte', champCharte)">
+            <span class="petit muet">PDF, PNG ou JPEG, 20 Mo au plus.</span>
+          }
+        </div>
+        @if (erreurDepot()) { <div class="msg er" role="alert"><span>{{ erreurDepot() }}</span></div> }
+
+        @switch (offreCreation()) {
+          @case ('lancer') {
+            <div class="pile serre-8 separe">
+              <h3>Pas de logo ni de charte ?</h3>
+              <p class="petit muet">Votre équipe peut les créer avec vous, étape par étape, avec {{ superviseur() }}.</p>
+              <button type="button" class="btn plein" [disabled]="lancement()" (click)="creer()">Créer avec l'équipe</button>
+            </div>
+          }
+          @case ('continuer') {
+            <div class="pile serre-8 separe">
+              <h3>Création en cours</h3>
+              <p class="petit muet">Votre logo et votre charte sont en préparation avec {{ superviseur() }}.</p>
+              <a class="btn plein" routerLink="/identite/charte-logo">Voir l'avancement</a>
+            </div>
+          }
+          @case ('voir') {
+            @if (charte().etat !== 'ecran') {
+              <div class="pile serre-8 separe">
+                <a class="lien" routerLink="/identite/charte-logo">Voir la charte créée avec l'équipe</a>
+              </div>
+            }
+          }
+        }
+      </section>
+
+      @if (modifiable()) {
+        <section class="carte" aria-labelledby="t-enregistrer">
+          <h2 id="t-enregistrer">Enregistrer</h2>
+          <p class="petit muet">Votre équipe utilisera les nouvelles informations dès leur enregistrement.</p>
+          @if (erreurs().message) { <div class="msg er" role="alert"><span>{{ erreurs().message }}</span></div> }
+          <button type="button" class="btn p plein" [disabled]="envoi()" (click)="enregistrer()">
+            {{ envoi() ? 'Enregistrement…' : 'Enregistrer les informations' }}</button>
+        </section>
+      }
+    </aside>
+  </div>
+}

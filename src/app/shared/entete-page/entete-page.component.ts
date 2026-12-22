@@ -24,7 +24,7 @@ import { BoutonThemeComponent } from '../bouton-theme/bouton-theme.component';
     @media (max-width:760px){
       /* Le titre d'abord ; les actions restent à côté s'il y a la place, sinon passent dessous, à gauche. */
       .entete{flex-wrap:wrap;gap:16px 12px}
-      .texte{flex:1 1 auto}
+      .texte{flex:1 1 200px}
       .actions{flex-wrap:wrap}
     }
   `],

@@ -1,0 +1,21 @@
+:host{display:flex;flex-direction:column;gap:24px}
+.entre{justify-content:space-between;flex-wrap:nowrap}
+.fort{font-weight:600}
+.gestes{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.gestes .btn{min-height:40px}
+.rouge{color:var(--erreur)}
+.cartes{display:none;margin:0;padding:0;list-style:none;flex-direction:column;gap:12px}
+.membre{gap:8px;padding:16px}
+.membre .gestes{flex-direction:row;flex-wrap:wrap;gap:4px 0;margin-left:-8px}
+.membre .gestes .btn{padding:0 8px;font-size:15px}
+.champs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.titres{margin:0;padding:0;border:0;display:flex;flex-direction:column}
+.etiquette{font:500 14px/20px var(--f-text);padding:0;margin-bottom:4px}
+.titres .err{color:var(--erreur);font-size:14px;line-height:20px}
+.permis{align-items:flex-start}
+.liste{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+@media (max-width:760px){
+  .bureau{display:none}
+  .cartes{display:flex}
+  .champs{grid-template-columns:minmax(0,1fr)}
+}

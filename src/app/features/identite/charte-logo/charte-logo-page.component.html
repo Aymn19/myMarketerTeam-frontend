@@ -1,0 +1,304 @@
+<a class="retour" routerLink="/identite"><app-icone nom="action-retour" [taille]="18" />Identité de marque</a>
+<app-entete-page titre="Logo et charte" [intro]="'Une charte, puis un logo, créés avec ' + prenom() + '.'" />
+
+@if (chargement() === 'chargement') {
+  <app-etat-liste etat="chargement" chargement="Chargement de la création…" />
+} @else if (chargement() === 'erreur') {
+  <app-etat-liste etat="erreur" [message]="erreurChargement()" texteErreur="L'état de la création n'a pas pu être chargé." (reessayer)="charger()" />
+} @else {
+  @if (creation()) {
+    <ol class="etapes" aria-label="Étapes de la création">
+      @for (e of etapes; track e.cle; let i = $index) {
+        <li [class.faite]="i < rang()" [attr.aria-current]="i === rang() - 1 ? 'step' : null">
+          <span class="trait"></span><span class="petit">{{ e.nom }}</span>
+          @if (i < rang()) { <span class="sr-only">(atteinte)</span> }
+        </li>
+      }
+    </ol>
+  }
+
+  @switch (vue()) {
+    @case ('aucune') {
+      <section class="carte etroite" aria-labelledby="t-debut">
+        <h2 id="t-debut">Créer votre charte et votre logo</h2>
+        <p>{{ prenom() }} pose quelques questions, propose une charte, puis trois pistes de logo. Vous corrigez jusqu'à ce que cela vous convienne.</p>
+        @if (!etat()?.possible) {
+          <div class="msg"><app-icone nom="statut-information" [taille]="20" /><span>{{ etat()?.raison }}</span></div>
+          <a class="lien" routerLink="/identite">Retour à l'identité de marque</a>
+        } @else if (!etat()?.peut_agir) {
+          <div class="msg"><app-icone nom="statut-non-inclus" [taille]="20" /><span>Seul l'administrateur de l'entreprise crée et valide la charte et le logo.</span></div>
+        } @else {
+          <button type="button" class="btn p debut" [disabled]="envoi()" (click)="lancer()">Commencer avec {{ prenom() }}</button>
+        }
+        @if (erreur()) { <div class="msg er" role="alert"><span>{{ erreur() }}</span></div> }
+      </section>
+    }
+
+    @case ('travail') {
+      <div class="deux">
+        <section class="carte" aria-labelledby="t-travail" aria-live="polite">
+          <div class="rang">
+            <span class="roue" aria-hidden="true"></span>
+            <h2 id="t-travail">{{ prenom() }} prépare la suite…</h2>
+          </div>
+          <p class="muet">Cela peut prendre quelques minutes. L'écran se met à jour tout seul ; vous pouvez aussi revenir plus tard.</p>
+        </section>
+        <ng-container *ngTemplateOutlet="aide" />
+      </div>
+    }
+
+    @case ('attente') {
+      <section class="carte etroite" aria-labelledby="t-attente">
+        <h2 id="t-attente" class="sr-only">Service indisponible</h2>
+        <div class="msg al"><app-icone nom="statut-echec" [taille]="20" /><span>{{ creation()?.attente }} ne répond pas pour le moment.</span></div>
+        <p>Votre travail est gardé. Une nouvelle tentative est prévue ; vous pouvez aussi choisir comment continuer.</p>
+        <ng-container *ngTemplateOutlet="secours" />
+      </section>
+    }
+
+    @case ('echec') {
+      <section class="carte etroite" aria-labelledby="t-echec">
+        <h2 id="t-echec" class="sr-only">Étape interrompue</h2>
+        <div class="msg al"><app-icone nom="statut-echec" [taille]="20" /><span>{{ creation()?.erreur || 'Cette étape n’a pas pu aboutir.' }}</span></div>
+        <p>Votre travail est gardé. Choisissez comment continuer.</p>
+        <ng-container *ngTemplateOutlet="secours" />
+      </section>
+    }
+
+    @case ('arretee') {
+      <section class="carte etroite" aria-labelledby="t-arretee">
+        <h2 id="t-arretee">Création arrêtée</h2>
+        <p>Vous pouvez la reprendre là où vous l'aviez laissée. Les corrections déjà utilisées restent comptées.</p>
+        @if (peut('reprendre')) {
+          <button type="button" class="btn p debut" [disabled]="envoi()" (click)="lancer()">Reprendre</button>
+        }
+        @if (erreur()) { <div class="msg er" role="alert"><span>{{ erreur() }}</span></div> }
+      </section>
+    }
+
+    @case ('collecte') {
+      <div class="deux">
+        <section class="carte" aria-labelledby="t-question">
+          <div class="pile serre">
+            <img class="leo" src="/logos/icone-m.png" alt="" width="44" height="44">
+            <span class="fort">{{ prenom() }}</span>
+            <span class="petit muet">{{ titreSuperviseur() }}</span>
+          </div>
+          @let questions = creation()?.questions ?? [];
+          @if (questions.length === 1) {
+            <h2 id="t-question" dir="auto">{{ questions[0] }}</h2>
+          } @else {
+            <h2 id="t-question">Quelques questions avant de commencer</h2>
+            <ol class="questions">@for (q of questions; track $index) { <li dir="auto">{{ q }}</li> }</ol>
+          }
+          @if (peut('repondre')) {
+            <label class="champ">Votre réponse
+              <textarea class="saisie" rows="4" maxlength="4000" dir="auto" [ngModel]="saisie('repondre')" (ngModelChange)="ecrire('repondre', $event)"></textarea>
+            </label>
+            @if (erreur()) { <div class="msg er" role="alert"><span>{{ erreur() }}</span></div> }
+            <button type="button" class="btn p debut" [disabled]="envoi()" (click)="envoyerTexte('repondre')">Envoyer la réponse</button>
+          }
+        </section>
+        <ng-container *ngTemplateOutlet="aide" />
+      </div>
+    }
+
+    @case ('charte') {
+      <div class="deux">
+        <ng-container *ngTemplateOutlet="charte; context: { titre: 'Charte, première version' }" />
+        <aside class="pile colonne">
+          <section class="carte" aria-labelledby="t-avis">
+            <h2 id="t-avis">Votre avis</h2>
+            @if (peut('continuer')) {
+              <button type="button" class="btn p plein" [disabled]="envoi()" (click)="faire('continuer')">Passer aux logos</button>
+            }
+            <ng-container *ngTemplateOutlet="correction; context: { action: 'corriger_charte', exemple: 'Ex. : un vert plus clair' }" />
+            @if (erreur()) { <div class="msg er" role="alert"><span>{{ erreur() }}</span></div> }
+            <ng-container *ngTemplateOutlet="lecture" />
+          </section>
+          <ng-container *ngTemplateOutlet="depot" />
+          <ng-container *ngTemplateOutlet="arreter" />
+        </aside>
+      </div>
+    }
+
+    @case ('logos') {
+      <section class="pile" aria-labelledby="t-pistes">
+        <h2 id="t-pistes">{{ peut('choisir_logo') ? 'Choisissez une piste de logo' : 'Votre logo' }}</h2>
+        <div class="pistes" role="radiogroup" aria-labelledby="t-pistes">
+          @for (l of logos(); track l.id) {
+            <label class="carte piste" [class.choisie]="choix() === l.id" [class.inactive]="!l.selectionnable && l.id !== creation()?.logo_id">
+              <span class="image"><img [src]="l.url" [alt]="'Logo, ' + pistes[l.direction].nom" loading="lazy"></span>
+              <span class="rang entre">
+                <span class="pile serre"><span class="fort">{{ pistes[l.direction].nom }}</span><span class="petit muet">{{ pistes[l.direction].style }}</span></span>
+                @if (peut('choisir_logo') && l.selectionnable) {
+                  <input type="radio" name="piste" [value]="l.id" [checked]="choix() === l.id" (change)="choix.set(l.id)"
+                         [attr.aria-label]="'Choisir la ' + pistes[l.direction].nom">
+                }
+              </span>
+              <app-badge-etat domaine="controleLogo" [valeur]="l.controle" />
+              @if (l.controle === 'faux') { <span class="petit rouge">Le nom est mal écrit : ce logo ne peut pas être retenu.</span> }
+            </label>
+          }
+        </div>
+      </section>
+      <div class="deux egal">
+        <section class="carte" aria-labelledby="t-choix">
+          <h2 id="t-choix">Votre choix</h2>
+          @if (peut('choisir_logo') || peut('garder_logo')) {
+            <button type="button" class="btn p plein" [disabled]="envoi() || !choix()" (click)="garderLogo()">Garder ce logo</button>
+          }
+          <ng-container *ngTemplateOutlet="correction; context: { action: 'corriger_logo', exemple: 'Ex. : un trait plus fin' }" />
+          @if (erreur()) { <div class="msg er" role="alert"><span>{{ erreur() }}</span></div> }
+          <ng-container *ngTemplateOutlet="lecture" />
+          <ng-container *ngTemplateOutlet="arreter" />
+        </section>
+        <ng-container *ngTemplateOutlet="depot" />
+      </div>
+    }
+
+    @case ('finale') {
+      <div class="deux">
+        <ng-container *ngTemplateOutlet="charte; context: { titre: 'Charte finale' }" />
+        <aside class="pile colonne">
+          <section class="carte" aria-labelledby="t-decision">
+            <h2 id="t-decision">Votre décision</h2>
+            @if (peut('valider')) {
+              <button type="button" class="btn p plein" [disabled]="envoi()" (click)="faire('valider')">Valider la charte</button>
+              <p class="petit muet">Votre équipe l'appliquera à chaque visuel et à chaque texte.</p>
+            }
+            <ng-container *ngTemplateOutlet="correction; context: { action: 'corriger_charte', exemple: 'Ex. : une police plus ronde' }" />
+            <ng-container *ngTemplateOutlet="correction; context: { action: 'corriger_logo', exemple: 'Ex. : le nom plus grand' }" />
+            @if (erreur()) { <div class="msg er" role="alert"><span>{{ erreur() }}</span></div> }
+            <ng-container *ngTemplateOutlet="lecture" />
+          </section>
+          <ng-container *ngTemplateOutlet="arreter" />
+        </aside>
+      </div>
+    }
+
+    @case ('validee') {
+      <div class="deux">
+        <ng-container *ngTemplateOutlet="charte; context: { titre: 'Charte finale' }" />
+        <aside class="pile colonne">
+          <section class="carte" aria-labelledby="t-prete">
+            <h2 id="t-prete">Votre charte est prête</h2>
+            @if (droits.free()) {
+              <p>Dans l'offre Free, la charte se consulte sur la plateforme. L'offre Standard permet de la télécharger en PDF.</p>
+              @if (adresseOffres) { <a class="btn plein" [href]="adresseOffres">Comparer les offres</a> }
+            } @else {
+              @if (version()?.url; as url) {
+                <a class="btn p plein" [href]="url" target="_blank" rel="noopener">Télécharger le PDF</a>
+              } @else if (peut('produire_pdf')) {
+                <p class="petit muet">La charte a été validée avant le passage à votre offre actuelle : elle n'a pas encore de PDF.</p>
+                <button type="button" class="btn p plein" [disabled]="envoi()" (click)="faire('produire_pdf')">Produire le PDF</button>
+              } @else {
+                <p class="petit muet">Votre équipe l'applique à chaque visuel et à chaque texte.</p>
+              }
+            }
+            @if (erreur()) { <div class="msg er" role="alert"><span>{{ erreur() }}</span></div> }
+            <a class="lien" routerLink="/identite">Retour à l'identité de marque</a>
+          </section>
+        </aside>
+      </div>
+    }
+  }
+}
+
+<!-- Charte : couleurs, polices, ton, et le logo retenu une fois choisi. -->
+<ng-template #charte let-titre="titre">
+  @if (version(); as v) {
+    <section class="carte" aria-labelledby="t-charte">
+      <div class="rang entre">
+        <h2 id="t-charte">{{ titre }}</h2>
+        <app-badge-etat domaine="versionsCharte" [valeur]="v.statut" />
+      </div>
+      @if (couleurs(v).length) {
+        <h3>Couleurs</h3>
+        <ul class="couleurs">
+          @for (x of couleurs(v); track $index) {
+            <li><span class="pastille" [style.background]="x.hexa"></span><span dir="auto">{{ x.nom }}</span><span class="petit muet">{{ x.hexa }}</span></li>
+          }
+        </ul>
+      }
+      @if (v.contenu.typographies; as t) {
+        <h3>Polices</h3>
+        <p class="police" [style.font-family]="t.titres.famille + ', var(--f-title)'" dir="auto">{{ t.titres.famille }} pour les titres</p>
+        <p dir="auto">{{ t.texte.famille }} pour les textes.</p>
+      }
+      @if (v.contenu.ton; as ton) {
+        <h3>Ton</h3>
+        @if (ton.adjectifs.length) { <p dir="auto">{{ ton.adjectifs.join(', ') }}.</p> }
+        @if (ton.a_faire.length) { <ul class="liste">@for (x of ton.a_faire; track $index) { <li dir="auto">{{ x }}</li> }</ul> }
+      }
+      @if (retenu(); as l) {
+        @if (vue() !== 'charte') {
+          <h3>Logo</h3>
+          <span class="image logo-retenu"><img [src]="l.url" alt="Logo retenu"></span>
+        }
+      }
+    </section>
+  }
+</ng-template>
+
+<!-- Correction écrite (charte ou logo), avec le nombre de corrections restantes. -->
+<ng-template #correction let-action="action" let-exemple="exemple">
+  @if (peut(action)) {
+    @let reste = action === 'corriger_charte' ? creation()?.revisions_restantes : creation()?.corrections_restantes;
+    <div class="pile serre-8">
+      <label class="champ">{{ action === 'corriger_charte' ? 'Que voulez-vous changer dans la charte ?' : 'Que voulez-vous changer dans le logo ?' }}
+        <textarea class="saisie" rows="4" maxlength="4000" dir="auto" [placeholder]="exemple"
+                  [ngModel]="saisie(action)" (ngModelChange)="ecrire(action, $event)"></textarea>
+      </label>
+      <button type="button" class="btn plein" [disabled]="envoi()" (click)="envoyerTexte(action)">Demander la correction</button>
+      <span class="petit muet">{{ reste }} correction{{ reste === 1 ? '' : 's' }} restante{{ reste === 1 ? '' : 's' }}</span>
+    </div>
+  }
+</ng-template>
+
+<!-- Service indisponible ou étape interrompue : seuls les gestes permis. -->
+<ng-template #secours>
+  <div class="rang">
+    @if (peut('reessayer')) { <button type="button" class="btn p" [disabled]="envoi()" (click)="faire('reessayer')">Réessayer</button> }
+    @if (peut('ignorer')) { <button type="button" class="btn" [disabled]="envoi()" (click)="faire('ignorer')">Garder la version précédente</button> }
+    @if (peut('deposer_logo')) {
+      <button type="button" class="btn" [disabled]="envoi()" (click)="champSecours.click()">Déposer mon logo</button>
+      <input #champSecours type="file" hidden accept="image/png,image/jpeg,image/webp" (change)="deposer(champSecours)">
+    }
+    @if (peut('abandonner')) { <button type="button" class="btn t" [disabled]="envoi()" (click)="faire('abandonner')">Arrêter pour le moment</button> }
+  </div>
+  @if (erreur()) { <div class="msg er" role="alert"><span>{{ erreur() }}</span></div> }
+</ng-template>
+
+<ng-template #depot>
+  @if (peut('deposer_logo')) {
+    <section class="carte" aria-labelledby="t-depot">
+      <h2 id="t-depot">Vous avez déjà un logo ?</h2>
+      <p>Déposez-le : la charte finale l'utilisera.</p>
+      <button type="button" class="btn debut" [disabled]="envoi()" (click)="champDepot.click()">Déposer mon logo</button>
+      <input #champDepot type="file" hidden accept="image/png,image/jpeg,image/webp" (change)="deposer(champDepot)">
+      <span class="petit muet">PNG, JPEG ou WEBP, 5 Mo au plus.</span>
+    </section>
+  }
+</ng-template>
+
+<ng-template #arreter>
+  @if (peut('abandonner')) {
+    <button type="button" class="btn t debut" [disabled]="envoi()" (click)="faire('abandonner')">Arrêter pour le moment</button>
+  }
+</ng-template>
+
+<ng-template #lecture>
+  @if (!etat()?.peut_agir || !droits.modifierEntreprise()) {
+    <div class="msg"><app-icone nom="statut-non-inclus" [taille]="20" /><span>Seul l'administrateur de l'entreprise crée et valide la charte et le logo.</span></div>
+  }
+</ng-template>
+
+<ng-template #aide>
+  <aside class="carte" aria-labelledby="t-aide">
+    <h2 id="t-aide">Comment ça se passe</h2>
+    <p>{{ prenom() }} pose quelques questions, propose une charte, puis trois pistes de logo. Vous corrigez jusqu'à ce que cela vous convienne.</p>
+    <ng-container *ngTemplateOutlet="lecture" />
+    <ng-container *ngTemplateOutlet="arreter" />
+  </aside>
+</ng-template>
