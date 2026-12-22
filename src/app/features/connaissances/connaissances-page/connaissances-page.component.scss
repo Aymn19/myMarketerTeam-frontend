@@ -1,0 +1,32 @@
+:host{display:flex;flex-direction:column;gap:24px}
+.carte{gap:16px}
+.entre{justify-content:space-between;flex-wrap:nowrap;gap:12px}
+.debut{align-self:flex-start}
+.fiabilite{padding:16px}
+.version{max-width:320px}
+.filtre{width:auto;max-width:100%}
+
+/* Résumé */
+.texte-resume{gap:16px;max-width:760px}
+.texte-resume h3,.fiche dt{font:500 16px/24px var(--f-title);color:var(--ink);margin:0}
+.fiche{margin:0;display:flex;flex-direction:column;gap:16px}
+.fiche dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.liste{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+
+/* Lignes : éléments, propositions, connaissances ajoutées */
+.lignes{margin:0;padding:0;list-style:none}
+.lignes li{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:16px 0;border-top:1px solid var(--line)}
+.lignes li:last-child{padding-bottom:0}
+.corps-ligne{flex:1 1 300px;min-width:0;gap:4px}
+.titre-ligne{gap:8px}
+.libelle{font-weight:500}
+.gestes{flex:none;flex-wrap:nowrap;gap:8px}
+.geste{min-height:44px}
+.danger{color:var(--erreur)}
+
+@media (max-width:760px){
+  .entre{flex-wrap:wrap}
+  .lignes li{flex-direction:column;gap:12px}
+  .corps-ligne{flex:none;width:100%}
+  .gestes{flex-wrap:wrap}
+}

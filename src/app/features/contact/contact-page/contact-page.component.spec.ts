@@ -36,8 +36,14 @@ describe('Contact plateforme', () => {
     c.texte = 'Sur Publications.';
     c.piece.set(new File(['abc'], 'capture.png', { type: 'image/png' }));
     const envoi = c.envoyer();
-    await new Promise(r => setTimeout(r, 20));
-    const req = serveur.expectOne('/v1/contact');
+    // La pièce est lue par FileReader avant l'envoi : on attend la requête (1 s au plus).
+    let trouvees = serveur.match('/v1/contact');
+    for (let i = 0; i < 100 && !trouvees.length; i++) {
+      await new Promise(r => setTimeout(r, 10));
+      trouvees = serveur.match('/v1/contact');
+    }
+    expect(trouvees.length).toBe(1);
+    const req = trouvees[0];
     expect(req.request.body).toEqual({ objet: 'Bouton bloqué', message: 'Sur Publications.', piece: { nom: 'capture.png', contenu_base64: 'YWJj' } });
     req.flush({ id: 'D-42', message: 'Nous répondons sous 48 heures.' });
     await envoi;

@@ -1,0 +1,266 @@
+<app-entete-page titre="Base de connaissances" intro="Ce que votre équipe sait de votre entreprise." />
+
+@if (etat() === 'chargement') {
+  <app-etat-liste etat="chargement" chargement="Chargement de la base…" icone="ui-connaissances" />
+} @else if (etat() === 'erreur') {
+  <app-etat-liste etat="erreur" [message]="erreur()" texteErreur="La base de connaissances n'a pas pu être chargée." (reessayer)="charger()" />
+} @else if (base(); as b) {
+  @if (b.phrase_fiabilite) {
+    <div class="msg fiabilite"><app-icone nom="statut-valide" [taille]="20" /><span>{{ b.phrase_fiabilite }}</span></div>
+  }
+  @if (message()) { <div class="msg ok" role="status"><app-icone nom="statut-valide" [taille]="20" /><span>{{ message() }}</span></div> }
+  @if (!droits.modifierConnaissances()) {
+    <div class="msg"><app-icone nom="statut-non-inclus" [taille]="20" /><span>Votre accès permet de lire la base de connaissances.</span></div>
+  }
+
+  @if (vide()) {
+    <app-etat-liste etat="vide" icone="ui-connaissances" titreVide="Rien à afficher pour le moment"
+                    texteVide="Le résumé apparaîtra ici après le questionnaire d'accueil.">
+      @if (droits.ecrire()) { <a class="btn" routerLink="/conversation">Écrire à l'équipe</a> }
+    </app-etat-liste>
+  } @else {
+    <div class="onglets" role="tablist" aria-label="Base de connaissances" (keydown)="clavierOnglets($event)">
+      @for (o of onglets(); track o.id) {
+        <button type="button" role="tab" [id]="'o-' + o.id" [class.ici]="onglet() === o.id" [attr.aria-selected]="onglet() === o.id"
+                [attr.aria-controls]="'p-' + o.id" [tabindex]="onglet() === o.id ? 0 : -1" (click)="choisirOnglet(o.id)">{{ o.nom }}</button>
+      }
+    </div>
+
+    @if (erreurEnvoi() && !modif() && !ajout() && !suppression()) { <div class="msg er" role="alert"><span>{{ erreurEnvoi() }}</span></div> }
+
+    <div role="tabpanel" [id]="'p-' + onglet()" [attr.aria-labelledby]="'o-' + onglet()">
+      @switch (onglet()) {
+        @case ('resume') {
+          <section class="carte" aria-labelledby="t-resume">
+            @if (resume(); as r) {
+              <div class="rang entre">
+                <h2 id="t-resume">Résumé de l'entreprise</h2>
+                <span [class]="r.valide ? 'badge ok' : 'badge al'">{{ r.valide ? 'Validé' : 'Non validé' }}</span>
+              </div>
+              @if (b.versions.length > 1) {
+                <label class="champ version">Version
+                  <select class="saisie" [ngModel]="version()" (ngModelChange)="version.set(+$event)">
+                    @for (v of b.versions; track v.version) {
+                      <option [ngValue]="v.version">Version {{ v.version }}, {{ dateJour(v.date) }}</option>
+                    }
+                  </select>
+                </label>
+              } @else {
+                <p class="petit muet">Version {{ r.version }}, {{ dateJour(r.date) }}</p>
+              }
+              <div class="pile texte-resume">
+                @if (r.structure?.synthese?.length) {
+                  @for (p of r.structure!.synthese; track $index) { <p dir="auto">{{ p }}</p> }
+                  @if (r.structure!.fiche.length) {
+                    <dl class="fiche">
+                      @for (l of r.structure!.fiche; track l.element) {
+                        <div class="pile serre">
+                          <dt>{{ l.element }}</dt>
+                          <dd>
+                            @if (l.statut === 'inconnue' || !l.valeur) { <span class="muet">Non renseigné</span> }
+                            @else { <span dir="auto">{{ l.valeur }}</span> }
+                            @if (l.statut === 'incomplete') { &ngsp;<span class="badge al">À confirmer</span> }
+                          </dd>
+                        </div>
+                      }
+                    </dl>
+                  }
+                  @if (r.structure!.a_confirmer.length) {
+                    <div class="pile serre">
+                      <h3>À confirmer</h3>
+                      <p dir="auto">{{ r.structure!.a_confirmer.join(', ') }}</p>
+                    </div>
+                  }
+                } @else {
+                  @for (bloc of blocsResume(r.texte); track $index) {
+                    @if (bloc.liste) {
+                      <ul class="liste">@for (l of bloc.lignes; track $index) { <li dir="auto">{{ l }}</li> }</ul>
+                    } @else {
+                      <p dir="auto">{{ bloc.lignes.join(' ') }}</p>
+                    }
+                  }
+                }
+              </div>
+            } @else {
+              <h2 id="t-resume">Résumé de l'entreprise</h2>
+              <p class="muet">Le résumé apparaîtra ici après le questionnaire d'accueil.</p>
+            }
+          </section>
+        }
+
+        @case ('elements') {
+          <section class="carte" aria-labelledby="t-elements">
+            <div class="rang entre">
+              <h2 id="t-elements">Éléments connus</h2>
+              @if (domaines().length > 1) {
+                <select class="saisie filtre" aria-label="Filtrer par domaine" [ngModel]="domaine()" (ngModelChange)="domaine.set($event)">
+                  <option value="">Tous les domaines</option>
+                  @for (d of domaines(); track d) { <option [value]="d">{{ nomDomaine(d) }}</option> }
+                </select>
+              }
+            </div>
+            @if (!elementsFiltres().length) {
+              <p class="muet">Aucune information connue pour le moment.</p>
+            } @else {
+              <ul class="lignes">
+                @for (e of elementsFiltres(); track e.id) {
+                  <li>
+                    <ng-container *ngTemplateOutlet="ligneElement; context: { $implicit: e }" />
+                    @if (droits.modifierConnaissances()) {
+                      <button type="button" class="btn geste" (click)="ouvrirModif(e)">
+                        {{ e.statut === 'inconnue' ? 'Renseigner' : 'Modifier' }}<span class="sr-only"> : {{ e.libelle }}</span>
+                      </button>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+
+        @case ('performances') {
+          <section class="carte" aria-labelledby="t-perf">
+            <h2 id="t-perf">Performances</h2>
+            <p class="muet">Ce que votre équipe a appris de vos résultats.</p>
+            @if (!performances().length) {
+              <p class="muet">Rien pour le moment : les résultats de vos campagnes apparaîtront ici.</p>
+            } @else {
+              <ul class="lignes">
+                @for (e of performances(); track e.id) {
+                  <li><ng-container *ngTemplateOutlet="ligneElement; context: { $implicit: e }" /></li>
+                }
+              </ul>
+            }
+          </section>
+        }
+
+        @case ('propositions') {
+          <section class="carte" aria-labelledby="t-prop">
+            <h2 id="t-prop">Propositions de l'équipe</h2>
+            <p class="muet">Une information proposée n'est utilisée qu'après votre accord.</p>
+            @if (!propositions().length) {
+              <p>Vous avez répondu à toutes les propositions.</p>
+            } @else {
+              <ul class="lignes">
+                @for (e of propositions(); track e.id) {
+                  <li>
+                    <ng-container *ngTemplateOutlet="ligneElement; context: { $implicit: e }" />
+                    @if (droits.modifierConnaissances()) {
+                      <span class="rang gestes">
+                        <button type="button" class="btn geste" [disabled]="enDecision() === e.id" (click)="decider(e, 'valider')">Accepter<span class="sr-only"> : {{ e.libelle }}</span></button>
+                        <button type="button" class="btn t geste" [disabled]="enDecision() === e.id" (click)="decider(e, 'refuser')">Refuser<span class="sr-only"> : {{ e.libelle }}</span></button>
+                      </span>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+
+        @case ('ajouts') {
+          <section class="carte" aria-labelledby="t-ajouts">
+            <div class="rang entre">
+              <h2 id="t-ajouts">Connaissances ajoutées</h2>
+              @if (droits.modifierConnaissances()) {
+                <button type="button" class="btn p" (click)="ouvrirAjout()"><app-icone nom="action-ajouter" [taille]="18" />Ajouter</button>
+              }
+            </div>
+            @switch (etatAjouts()) {
+              @case ('chargement') { <p class="petit muet" role="status">Chargement des connaissances ajoutées…</p> }
+              @case ('erreur') {
+                <div class="msg er" role="alert"><span>{{ erreurAjouts() }}</span></div>
+                <button type="button" class="btn debut" (click)="chargerAjouts()">Réessayer</button>
+              }
+              @default {
+                @if (!ajouts().length) {
+                  <p class="muet">Ajoutez un texte que votre équipe doit connaître : tarifs, délais, questions fréquentes.</p>
+                } @else {
+                  <ul class="lignes">
+                    @for (k of ajouts(); track k.document_id) {
+                      <li>
+                        <div class="pile serre corps-ligne">
+                          <span class="rang titre-ligne"><span class="libelle" dir="auto">{{ k.titre }}</span>
+                            <span [class]="k.statut === 'valide' ? 'badge ok' : 'badge al'">{{ k.statut === 'valide' ? 'Validée' : 'Proposée' }}</span></span>
+                          <span class="petit muet">{{ nomSource(k.source) }} · modifiée le {{ dateCourte(k.modifie_le) }}</span>
+                        </div>
+                        @if (droits.modifierConnaissances()) {
+                          <span class="rang gestes">
+                            @if (k.statut === 'propose') {
+                              <button type="button" class="btn geste" [disabled]="envoi()" (click)="valider(k)">Valider<span class="sr-only"> : {{ k.titre }}</span></button>
+                            }
+                            <button type="button" class="btn t geste danger" (click)="demanderSuppression(k)">Supprimer<span class="sr-only"> : {{ k.titre }}</span></button>
+                          </span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+              }
+            }
+          </section>
+        }
+      }
+    </div>
+  }
+}
+
+<ng-template #ligneElement let-e>
+  <div class="pile serre corps-ligne">
+    <span class="rang titre-ligne"><span class="libelle">{{ e.libelle }}</span><app-badge-etat domaine="connaissances" [valeur]="e.statut" /></span>
+    @if (e.statut !== 'inconnue' && e.texte) { <span dir="auto">{{ e.texte }}</span> }
+    <span class="petit muet">{{ infosElement(e) }}</span>
+    @if (preuve(e)) { <span class="petit muet" dir="auto">Preuve : {{ preuve(e) }}</span> }
+  </div>
+</ng-template>
+
+@if (modif(); as e) {
+  <div class="voile">
+    <form class="dialogue" role="dialog" aria-modal="true" aria-labelledby="t-modif" (ngSubmit)="enregistrerValeur()">
+      <h2 id="t-modif">{{ e.libelle }}</h2>
+      <label class="champ">Valeur
+        <textarea class="saisie" rows="3" name="valeur" [(ngModel)]="valeur" dir="auto"></textarea>
+      </label>
+      @if (erreurEnvoi()) { <div class="msg er" role="alert"><span>{{ erreurEnvoi() }}</span></div> }
+      <div class="rang">
+        <button type="submit" class="btn p" [disabled]="envoi() || !valeur.trim()">{{ envoi() ? 'Envoi…' : 'Enregistrer' }}</button>
+        <button type="button" class="btn" [disabled]="envoi()" (click)="fermer()">Annuler</button>
+      </div>
+    </form>
+  </div>
+}
+
+@if (ajout()) {
+  <div class="voile">
+    <form class="dialogue" role="dialog" aria-modal="true" aria-labelledby="t-ajout" (ngSubmit)="ajouter()">
+      <h2 id="t-ajout">Ajouter une connaissance</h2>
+      <label class="champ">Titre
+        <input class="saisie" name="titre" [(ngModel)]="titre" [maxlength]="titreMax" dir="auto" />
+      </label>
+      <label class="champ">Texte
+        <textarea class="saisie" rows="6" name="texte" [(ngModel)]="texte" [maxlength]="texteMax" dir="auto"
+                  placeholder="Tarifs, délais, questions fréquentes…"></textarea>
+      </label>
+      <p class="petit muet">Votre équipe s'en servira une fois la connaissance validée.</p>
+      @if (erreurEnvoi()) { <div class="msg er" role="alert"><span>{{ erreurEnvoi() }}</span></div> }
+      <div class="rang">
+        <button type="submit" class="btn p" [disabled]="envoi() || !titre.trim() || !texte.trim()">{{ envoi() ? 'Envoi…' : 'Ajouter' }}</button>
+        <button type="button" class="btn" [disabled]="envoi()" (click)="fermer()">Annuler</button>
+      </div>
+    </form>
+  </div>
+}
+
+@if (suppression(); as k) {
+  <div class="voile">
+    <div class="dialogue" role="dialog" aria-modal="true" aria-labelledby="t-sup">
+      <h2 id="t-sup">Supprimer cette connaissance ?</h2>
+      <p>« {{ k.titre }} » ne sera plus utilisée par votre équipe.</p>
+      @if (erreurEnvoi()) { <div class="msg er" role="alert"><span>{{ erreurEnvoi() }}</span></div> }
+      <div class="rang">
+        <button type="button" class="btn d" [disabled]="envoi()" (click)="supprimer()">{{ envoi() ? 'Envoi…' : 'Supprimer' }}</button>
+        <button type="button" class="btn" [disabled]="envoi()" (click)="fermer()">Garder</button>
+      </div>
+    </div>
+  </div>
+}

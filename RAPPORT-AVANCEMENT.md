@@ -47,6 +47,9 @@ l'ancienne interface (section 5).
 | Consommation | ✅ Branché (lot 7) | `GET /entreprise/offre`, `GET /images/limites`, quota de `GET /documents`, `GET /publications` (semaine) |
 | Restauration | ✅ Branché (lot 7) | `GET /sauvegardes`, `POST /sauvegardes/restaurations` |
 | Contact plateforme | ✅ Branché (lot 7) | `POST /contact` |
+| Plans terrain (Premium) | ✅ Nouveau (lot 8) | `GET /terrain/plans`, `POST /terrain/plans/{id}/decision`, `POST /terrain/actions/{id}/retour`, `POST /terrain/actions/{id}/difficulte` |
+| Base de connaissances | ✅ Nouveau (lot 8) | `GET /connaissances/base`, `PUT /connaissances/elements/{cle}`, `POST /connaissances/propositions/{id}/decision`, `GET/POST /connaissances`, `POST /connaissances/{id}/validation`, `DELETE /connaissances/{id}` |
+| Comptes IA | ✅ Nouveau (lot 8) | `GET /comptes-ia`, `POST /comptes-ia/{site}/connexion`, `GET …/connexions/{id}/ecran`, `POST …/actions`, `POST …/fin`, `DELETE /comptes-ia/{site}` |
 
 ## 3. Choix techniques
 
@@ -694,6 +697,70 @@ Source : maquettes `Consommation`, `Restauration`, `Contact`, captures `3-priori
   - captures en 1440 et 390 px, clair et sombre : Premium, Standard, Free, Analyste,
     confirmation, restauration en cours, liste vide, erreurs, message envoyé.
 
+### 22 décembre 2026 : refonte, lot 8 (Plans terrain, Base de connaissances, Comptes IA)
+
+Source : maquettes `Plans`, `Connaissances`, `ComptesIA`, captures `4-priorite-3` et
+`5-offres-et-roles/PlansNonInclus`, OpenAPI, code des routes du backend (lecture seule).
+
+- **Plans terrain** (`/plans-terrain`, nouvelle), Premium seulement :
+  - hors Premium (ou refus `reserve_premium` du serveur) : « Non inclus dans votre
+    offre », sans appel au serveur ;
+  - rangée des plans (Proposé, Actif, Terminé, Abandonné), le plan actif ouvert d'abord ;
+  - plan choisi : objectif, créé le, lancé le, actions faites « X sur N » ; « Lancer le
+    plan » et « Abandonner » (avec confirmation) pour un plan proposé ;
+  - actions dans l'ordre : rang, titre, En retard, état, description, canal, responsable,
+    échéance, relances, avancement ; retours dépliables, du plus récent au plus ancien
+    (« Vous » ou « Coordinateur de l'équipe ») ;
+  - « Donner un retour » sur un plan actif : statut, avancement, commentaire (100 % vaut
+    « Faite ») ; si l'action est bloquée, « Demander de l'aide » envoie la difficulté au
+    coordinateur et ouvre la conversation créée par le serveur ;
+  - lancer, abandonner et donner un retour demandent `agents:utiliser` ; sinon lecture ;
+  - le badge du menu (plans à décider) se met à jour dès une décision : compteur partagé
+    `CompteurPlans`.
+- **Base de connaissances** (`/connaissances`, nouvelle), onglets au clavier (flèches) :
+  - phrase de fiabilité du serveur ;
+  - Résumé : version choisie, Validé ou Non validé, synthèse, fiche (« À confirmer »,
+    « Non renseigné »), informations à confirmer ; texte simple pour une version sans
+    structure ;
+  - Éléments connus : domaine, source, date ; filtre par domaine quand il y en a plusieurs ;
+    « Modifier » ou « Renseigner » (la valeur garde la forme de l'actuelle : liste, texte,
+    nombre) ; `ecartee` et `remplacee` jamais affichés ;
+  - Performances, en lecture ;
+  - Propositions : preuve (extrait du message d'origine), « Accepter » ou « Refuser » ;
+  - Ajoutées : « Ajouter » (titre 200 caractères, texte 50 000), « Valider », « Supprimer »
+    avec le code reçu par e-mail ;
+  - écriture réservée à `connaissances:modifier` ; sinon lecture seule ;
+  - jamais affichés : `cle`, `modele`, `renvois`, `morceaux`, `document_id`.
+- **Comptes IA** (`/comptes-ia`, nouvelle), réservée à `entreprise:modifier` :
+  - sites proposés par le serveur (ChatGPT, Gemini) : Connecté, Connexion expirée, Non
+    connecté ; « Connecter », « Reconnecter », « Oublier ce compte » (avec code) ;
+  - connexion : l'écran du site arrive en image, relu chaque seconde ; clic, lettres,
+    touches (Entrée, Tab, Retour arrière, Échap), coller et molette sont envoyés au site ;
+    sur mobile, « Texte à saisir dans le site » ; « Terminer » enregistre le compte ;
+  - rien n'est gardé dans le navigateur (ni l'écran, ni ce qui est tapé).
+- Menu : les trois entrées existaient ; elles s'affichent maintenant (`PAGES_LIVREES`).
+- Tests corrigés : la conversation propose désormais d'ouvrir Comptes IA ; le test de
+  Contact attend la lecture de la pièce jointe au lieu d'un délai fixe (il échouait quand
+  toute la suite tournait en parallèle).
+- Choix et constats à valider :
+  - le résumé : `sections` ne contient que les performances côté serveur ; l'écran affiche
+    donc la synthèse et la fiche de `structure` (déjà utilisées par le questionnaire), ou
+    `texte` pour une ancienne version, plutôt que les titres Activité, Clients, Marché de
+    la maquette ;
+  - « Valider » une connaissance ajoutée n'est pas dans la maquette, mais sans lui elle
+    resterait « Proposée » et l'équipe ne s'en servirait jamais
+    (`POST /connaissances/{id}/validation`) ;
+  - pas de route pour abandonner une connexion de compte IA : « Annuler » ferme l'écran ;
+    la session se ferme d'elle-même au bout de 15 minutes, ou à la connexion suivante ;
+  - retour sur une action : le serveur ignore un avancement remis à 0 % (il garde
+    l'ancienne valeur).
+- Vérifié :
+  - 194 tests verts, dont 21 sur les écrans du lot ;
+  - build réussi (seul l'avertissement connu sur la taille du style de la conversation) ;
+  - captures en 1440 et 390 px, clair et sombre : Premium, Standard, Lecteur, plan
+    proposé, retours, retour et action bloquée, abandon, listes vides, erreurs, onglets de
+    la base, versions du résumé, connexion à un site avec son écran, oubli d'un compte.
+
 ## 7. Prochaines étapes
 
 1. **Démarrer la plateforme et tester de bout en bout :**
@@ -703,8 +770,9 @@ Source : maquettes `Consommation`, `Restauration`, `Contact`, captures `3-priori
    - dictée ;
    - dialogue vocal ;
    - déconnexion.
-2. **Lot 8 de la refonte :** Plans terrain, Base de connaissances, Comptes IA. Tous les
-   écrans existants sont désormais branchés sur le backend.
+2. **Refonte terminée (lots 1 à 8) :** reste la console d'administration, en suspens.
+   Revoir avec le développeur backend les constats du lot 8 (résumé, validation des
+   connaissances ajoutées, abandon d'une connexion de compte IA, avancement à 0 %).
 
 3. **Code de confirmation par e-mail** : géré depuis le lot 1 (`CodeConfirmation`), à
    brancher sur les actions sensibles au fil des lots.

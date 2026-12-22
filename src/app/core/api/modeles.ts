@@ -680,3 +680,116 @@ export interface AccuseContact {
   id: string;
   message: string;
 }
+
+// ---------- Plans terrain (Premium) ----------
+
+export type StatutPlan = 'propose' | 'actif' | 'termine' | 'abandonne';
+export type StatutAction = 'a_faire' | 'en_cours' | 'faite' | 'bloquee' | 'abandonnee';
+
+export interface RetourAction {
+  le: string;
+  auteur: 'utilisateur' | 'coordinateur';
+  texte: string;
+  statut: StatutAction | null;
+  avancement: number | null;
+}
+
+export interface ActionTerrain {
+  id: string;
+  rang: number;
+  titre: string;
+  description: string | null;
+  canal: string | null;
+  responsable: string | null;
+  echeance: string | null;
+  statut: StatutAction;
+  avancement: number;
+  en_retard: boolean;
+  relances: number;
+  retours: RetourAction[];
+}
+
+export interface PlanTerrain {
+  id: string;
+  titre: string;
+  objectif: string | null;
+  statut: StatutPlan;
+  cree_le: string;
+  lance_le: string | null;
+  actions: ActionTerrain[];
+}
+
+/** Retour sur une action (POST /terrain/actions/{id}/retour). */
+export interface RetourEnvoye {
+  statut?: Exclude<StatutAction, 'abandonnee'>;
+  avancement?: number;
+  texte: string;
+}
+
+// ---------- Base de connaissances ----------
+
+export interface ElementBase {
+  id: string;
+  cle: string;
+  libelle: string;
+  domaine: string;
+  valeur: unknown;
+  texte: string;
+  source: string;
+  statut: string;
+  date: string;
+  preuve: Record<string, unknown> | null;
+}
+
+export interface ResumeBase {
+  version: number;
+  texte: string;
+  structure: StructureResume | null;
+  date: string;
+  valide: boolean;
+}
+
+export interface BaseConnaissance {
+  resume: ResumeBase | null;
+  versions: ResumeBase[];
+  elements: ElementBase[];
+  performances: ElementBase[];
+  propositions: ElementBase[];
+  phrase_fiabilite: string;
+}
+
+/** Connaissance ajoutée (GET /connaissances). */
+export interface ConnaissanceAjoutee {
+  document_id: string;
+  titre: string;
+  source: string;
+  statut: 'propose' | 'valide';
+  modifie_le: string;
+}
+
+// ---------- Comptes IA ----------
+
+export interface CompteIA {
+  site: string;
+  statut: string;
+}
+
+export interface ComptesIA {
+  sites: string[];
+  comptes: CompteIA[];
+}
+
+export interface SessionConnexion {
+  session_id: string;
+  largeur: number;
+  hauteur: number;
+}
+
+export interface Geste {
+  type: 'clic' | 'texte' | 'touche' | 'defiler';
+  x?: number;
+  y?: number;
+  texte?: string;
+  touche?: 'Enter' | 'Tab' | 'Backspace' | 'Escape';
+  delta?: number;
+}

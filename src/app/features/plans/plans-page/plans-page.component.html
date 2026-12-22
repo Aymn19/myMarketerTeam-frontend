@@ -1,0 +1,177 @@
+<app-entete-page titre="Plans terrain" intro="Les actions à mener sur le terrain, et où elles en sont." />
+
+@switch (etat()) {
+  @case ('verrou') {
+    <app-verrou-offre titre="Plans terrain" offre="Premium"
+      texte="Votre équipe prépare des actions à mener sur le terrain et suit leur avancement avec vous. Disponible avec l'offre Premium." />
+  }
+  @case ('chargement') {
+    <app-etat-liste etat="chargement" chargement="Chargement des plans…" icone="ui-plans" />
+  }
+  @case ('erreur') {
+    <app-etat-liste etat="erreur" [message]="erreur()" texteErreur="Les plans n'ont pas pu être chargés." (reessayer)="charger()" />
+  }
+  @default {
+    @if (!plans().length) {
+      <app-etat-liste etat="vide" icone="ui-plans" titreVide="Aucun plan pour le moment"
+                      texteVide="Demandez une stratégie de terrain à votre équipe.">
+        @if (droits.ecrire()) { <a class="btn" routerLink="/conversation">Écrire à l'équipe</a> }
+      </app-etat-liste>
+    } @else {
+      @if (message()) { <div class="msg ok" role="status"><app-icone nom="statut-valide" [taille]="20" /><span>{{ message() }}</span></div> }
+      @if (!droits.ecrire()) {
+        <div class="msg"><app-icone nom="statut-non-inclus" [taille]="20" /><span>Votre accès permet de lire les plans et leur suivi.</span></div>
+      }
+
+      <ul class="plans" aria-label="Vos plans">
+        @for (p of plans(); track p.id) {
+          <li>
+            <button type="button" class="carte plan" [class.pris]="p.id === choisiId()" [attr.aria-pressed]="p.id === choisiId()" (click)="choisir(p)">
+              <app-badge-etat domaine="plans" [valeur]="p.statut" />
+              <span class="titre-plan">{{ p.titre }}</span>
+              <span class="petit muet">
+                @if (p.lance_le) { Lancé le {{ dateJour(p.lance_le) }} } @else if (p.cree_le) { Créé le {{ dateJour(p.cree_le) }} }
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+
+      @if (choisi(); as p) {
+        @let f = actionsFaites(p);
+        <section class="carte detail" aria-labelledby="t-plan">
+          <div class="rang entre">
+            <h2 id="t-plan">{{ p.titre }}</h2>
+            <app-badge-etat domaine="plans" [valeur]="p.statut" />
+          </div>
+          @if (p.objectif) { <p dir="auto">{{ p.objectif }}</p> }
+          <p class="donnees petit">
+            @if (p.cree_le) { <span><span class="muet">Créé le :</span> {{ dateJour(p.cree_le) }}</span> }
+            @if (p.lance_le) { <span><span class="muet">Lancé le :</span> {{ dateJour(p.lance_le) }}</span> }
+            <span><span class="muet">Actions faites :</span> {{ f.faites }} sur {{ f.total }}</span>
+          </p>
+          @if (erreurEnvoi() && !abandon() && !retour()) { <div class="msg er" role="alert"><span>{{ erreurEnvoi() }}</span></div> }
+          @if (p.statut === 'propose' && droits.ecrire()) {
+            <div class="rang choix-plan">
+              <button type="button" class="btn p" [disabled]="envoi()" (click)="lancer(p)">Lancer le plan</button>
+              <button type="button" class="btn d" [disabled]="envoi()" (click)="demanderAbandon(p)">Abandonner</button>
+            </div>
+          }
+        </section>
+
+        <section class="pile actions-plan" aria-labelledby="t-actions">
+          <h2 id="t-actions">Actions du plan</h2>
+          @if (!actions().length) {
+            <p class="muet">Ce plan n'a pas encore d'action.</p>
+          }
+          @for (a of actions(); track a.id) {
+            <article class="carte action" [attr.aria-labelledby]="'t-a-' + a.id">
+              <span class="rang-action" aria-hidden="true">{{ a.rang }}</span>
+              <div class="pile corps">
+                <div class="rang entre haut">
+                  <h3 [id]="'t-a-' + a.id"><span class="sr-only">Action {{ a.rang }} : </span>{{ a.titre }}</h3>
+                  <span class="rang badges">
+                    @if (a.en_retard) { <span class="badge er">En retard</span> }
+                    <app-badge-etat domaine="actionsPlan" [valeur]="a.statut" />
+                  </span>
+                </div>
+                @if (a.description) { <p dir="auto">{{ a.description }}</p> }
+                <p class="donnees petit">
+                  @if (a.canal) { <span><span class="muet">Canal :</span> {{ a.canal }}</span> }
+                  @if (a.responsable) { <span><span class="muet">Responsable :</span> {{ a.responsable }}</span> }
+                  @if (a.echeance) { <span><span class="muet">Échéance :</span> {{ dateCourte(a.echeance) }}</span> }
+                  @if (a.relances) { <span><span class="muet">Relances :</span> {{ a.relances }}</span> }
+                </p>
+                <div class="rang avance">
+                  <div class="jauge" role="progressbar" [attr.aria-valuenow]="a.avancement" aria-valuemin="0" aria-valuemax="100"
+                       [attr.aria-label]="'Avancement de « ' + a.titre + ' »'"><span [style.width.%]="a.avancement"></span></div>
+                  <span class="petit pourcent">{{ a.avancement }}&nbsp;%</span>
+                </div>
+
+                @if (ouverts().has(a.id) && a.retours.length) {
+                  <ul class="retours" [id]="'r-' + a.id">
+                    @for (r of a.retours.slice().reverse(); track $index) {
+                      <li>
+                        <span class="petit muet">{{ enteteRetour(r) }}</span>
+                        @if (r.texte) { <span dir="auto">{{ r.texte }}</span> }
+                      </li>
+                    }
+                  </ul>
+                }
+
+                @if (peutRepondre(a) || a.retours.length) {
+                  <div class="rang gestes">
+                    @if (peutRepondre(a)) {
+                      <button type="button" class="btn" (click)="ouvrirRetour(a)">Donner un retour<span class="sr-only"> sur « {{ a.titre }} »</span></button>
+                    }
+                    @if (a.retours.length) {
+                      <button type="button" class="btn t" [attr.aria-expanded]="ouverts().has(a.id)" [attr.aria-controls]="'r-' + a.id" (click)="basculerRetours(a)">
+                        {{ ouverts().has(a.id) ? 'Masquer les retours' : 'Voir les retours (' + a.retours.length + ')' }}
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            </article>
+          }
+        </section>
+      }
+    }
+  }
+}
+
+@if (abandon(); as p) {
+  <div class="voile">
+    <div class="dialogue" role="dialog" aria-modal="true" aria-labelledby="t-abandon">
+      <h2 id="t-abandon">Abandonner ce plan ?</h2>
+      <p>Le plan ne sera pas lancé. Vous pourrez en demander un autre à votre équipe.</p>
+      @if (erreurEnvoi()) { <div class="msg er" role="alert"><span>{{ erreurEnvoi() }}</span></div> }
+      <div class="rang">
+        <button type="button" class="btn d" [disabled]="envoi()" (click)="abandonner()">{{ envoi() ? 'Envoi…' : 'Abandonner' }}</button>
+        <button type="button" class="btn" [disabled]="envoi()" (click)="fermer()">Garder</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (retour(); as a) {
+  <div class="voile">
+    <form class="dialogue" role="dialog" aria-modal="true" aria-labelledby="t-retour" (ngSubmit)="envoyerRetour()">
+      <div class="pile serre">
+        <h2 id="t-retour">Donner un retour</h2>
+        <p class="muet">{{ a.titre }}</p>
+      </div>
+      <fieldset class="statuts">
+        <legend class="champ-titre">Statut</legend>
+        <div class="rang">
+          @for (s of statutsRetour; track s) {
+            <label class="puce-radio">
+              <input type="radio" name="statut" [value]="s" [checked]="statut === s" (change)="changerStatut(s)" />
+              <span>{{ mot(s) }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+      <label class="champ">
+        <span class="rang entre"><span>Avancement</span><span class="muet">{{ avancement }}&nbsp;%</span></span>
+        <input type="range" min="0" max="100" step="5" class="curseur" name="avancement" [ngModel]="avancement" (ngModelChange)="changerAvancement($event)" />
+      </label>
+      <label class="champ">Commentaire
+        <textarea class="saisie" rows="4" name="texte" [(ngModel)]="texte" [maxlength]="texteMax" dir="auto"
+                  placeholder="Où en êtes-vous ? Ce qui a marché, ce qui bloque."></textarea>
+      </label>
+      @if (statut === 'bloquee') {
+        <div class="msg al"><app-icone nom="statut-en-cours" [taille]="20" />
+          <span>Vous êtes bloqué ? Décrivez la difficulté et demandez de l'aide : le coordinateur de l'équipe vous répond dans une conversation.</span></div>
+      }
+      @if (erreurEnvoi()) { <div class="msg er" role="alert"><span>{{ erreurEnvoi() }}</span></div> }
+      <div class="rang">
+        <button type="submit" class="btn p" [disabled]="envoi()">{{ envoi() ? 'Envoi…' : 'Envoyer le retour' }}</button>
+        @if (statut === 'bloquee') {
+          <button type="button" class="btn" [disabled]="envoi() || !texte.trim()" (click)="demanderAide()">Demander de l'aide</button>
+        }
+        <button type="button" class="btn t" [disabled]="envoi()" (click)="fermer()">Annuler</button>
+      </div>
+    </form>
+  </div>
+}

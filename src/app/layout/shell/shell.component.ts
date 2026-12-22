@@ -2,10 +2,10 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
-import { Api } from '../../core/api/api';
 import { PAGES_LIVREES } from '../../core/pages';
 import { Droits } from '../../core/droits';
 import { AuthService } from '../../core/services/auth.service';
+import { CompteurPlans } from '../../core/services/compteur-plans.service';
 import { ConversationService } from '../../core/services/conversation.service';
 import { IconeComponent } from '../../shared/icone/icone.component';
 
@@ -27,11 +27,11 @@ export class ShellComponent {
   readonly auth = inject(AuthService);
   readonly droits = inject(Droits);
   readonly conv = inject(ConversationService);
-  private readonly api = inject(Api);
   private readonly router = inject(Router);
 
   /** Plans terrain : badge quand un plan attend la décision « Lancer » ou « Abandonner ». */
-  readonly plansProposes = signal(0);
+  private readonly compteurPlans = inject(CompteurPlans);
+  readonly plansProposes = this.compteurPlans.nombre;
   readonly anciennesOuvertes = signal(false);
   /** Mobile : corps du menu ouvert ou fermé. */
   readonly menuOuvert = signal(false);
@@ -81,7 +81,7 @@ export class ShellComponent {
       });
 
     effect(() => {
-      if (this.droits.premium()) void this.compterPlans();
+      if (this.droits.premium()) void this.compteurPlans.actualiser();
     });
   }
 
@@ -93,14 +93,5 @@ export class ShellComponent {
     await this.auth.logout();
     this.conv.reset();
     await this.router.navigateByUrl('/connexion');
-  }
-
-  private async compterPlans(): Promise<void> {
-    try {
-      const plans = await this.api.get<{ statut: string }[]>('/terrain/plans');
-      this.plansProposes.set(plans.filter(p => p.statut === 'propose').length);
-    } catch {
-      this.plansProposes.set(0);
-    }
   }
 }

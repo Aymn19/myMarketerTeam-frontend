@@ -8,6 +8,7 @@ import { Offre } from './api/modeles';
 export const PAGES_LIVREES = new Set([
   'dashboard', 'conversation', 'questionnaire', 'veille', 'identite', 'collaborateurs', 'consommation',
   'restauration', 'contact', 'compte', 'preferences', 'documents', 'publications', 'reseaux', 'agents',
+  'plans-terrain', 'connaissances', 'comptes-ia',
 ]);
 
 /** Ce qu'une page exige : une offre, un droit (`permissions`), ou le rôle d'administrateur. */

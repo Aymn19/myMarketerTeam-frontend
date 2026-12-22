@@ -1,0 +1,95 @@
+<app-entete-page titre="Comptes IA" intro="Les sites d'IA que votre équipe peut utiliser avec votre compte." />
+
+@if (!droits.modifierEntreprise()) {
+  <div class="msg"><app-icone nom="statut-non-inclus" [taille]="20" /><span>Votre accès ne permet pas de gérer les comptes IA de l'entreprise.</span></div>
+} @else if (etat() === 'chargement') {
+  <app-etat-liste etat="chargement" chargement="Chargement des comptes…" icone="ui-comptes-ia" />
+} @else if (etat() === 'erreur') {
+  <app-etat-liste etat="erreur" [message]="erreur()" texteErreur="Les comptes n'ont pas pu être chargés." (reessayer)="charger()" />
+} @else {
+  @if (message()) { <div class="msg ok" role="status"><app-icone nom="statut-valide" [taille]="20" /><span>{{ message() }}</span></div> }
+  @if (erreurEnvoi() && !oubli()) { <div class="msg er" role="alert"><app-icone nom="statut-echec" [taille]="20" /><span>{{ erreurEnvoi() }}</span></div> }
+
+  @if (session(); as s) {
+    <section class="carte session" aria-labelledby="t-session">
+      <div class="rang entre tete">
+        <div class="pile serre">
+          <h2 id="t-session">Connexion à {{ nomSite(s.site) }}</h2>
+          <p class="muet">Cliquez, tapez et faites défiler dans le cadre, comme dans un navigateur.</p>
+        </div>
+        <div class="rang boutons">
+          <button type="button" class="btn p" [disabled]="envoi()" (click)="terminer()">{{ envoi() ? 'Vérification…' : 'Terminer' }}</button>
+          <button type="button" class="btn" [disabled]="envoi()" (click)="annuler()">Annuler</button>
+        </div>
+      </div>
+
+      <div class="cadre" role="application" tabindex="0" [attr.aria-label]="'Écran de ' + nomSite(s.site) + ' : les touches tapées ici sont envoyées au site'"
+           [style.aspect-ratio]="s.largeur + ' / ' + s.hauteur"
+           (keydown)="clavier($event)" (paste)="coller($event)" (wheel)="defiler($event)">
+        @if (ecran(); as src) {
+          <img [src]="src" [alt]="'Écran de ' + nomSite(s.site)" draggable="false" (click)="cliquer($event)" />
+        } @else {
+          <span class="attente muet" role="status">Ouverture de {{ nomSite(s.site) }}…</span>
+        }
+      </div>
+      @if (erreurEcran()) { <div class="msg al" role="status"><span>{{ erreurEcran() }}</span></div> }
+
+      <form class="rang saisie-site" (ngSubmit)="saisir()">
+        <label class="champ">Texte à saisir dans le site
+          <input class="saisie" name="saisie" [(ngModel)]="saisie" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </label>
+        <button type="submit" class="btn" [disabled]="!saisie">Saisir</button>
+      </form>
+      <p class="petit muet">Votre mot de passe va directement au site : la plateforme ne le lit pas et ne le garde pas. Quand vous êtes connecté au site, choisissez Terminer.</p>
+    </section>
+  } @else if (!sites().length) {
+    <app-etat-liste etat="vide" icone="ui-comptes-ia" titreVide="Aucun site disponible"
+                    texteVide="La plateforme ne propose pas encore de site à connecter.">
+      <a class="btn" routerLink="/contact">Contacter la plateforme</a>
+    </app-etat-liste>
+  } @else {
+    <ul class="sites">
+      @for (x of sites(); track x.site) {
+        <li class="carte">
+          <div class="rang entre">
+            <h2>{{ nomSite(x.site) }}</h2>
+            <app-badge-etat domaine="reseaux" [valeur]="x.statut" />
+          </div>
+          @switch (x.statut) {
+            @case ('connecte') {
+              <p class="muet">Votre équipe peut utiliser ce compte.</p>
+              <button type="button" class="btn debut" (click)="demanderOubli(x.site)">Oublier ce compte<span class="sr-only"> {{ nomSite(x.site) }}</span></button>
+            }
+            @case ('expire') {
+              <p class="muet">La connexion a expiré : reconnectez-vous pour que votre équipe puisse de nouveau utiliser ce compte.</p>
+              <div class="rang">
+                <button type="button" class="btn" [disabled]="!!ouverture()" (click)="connecter(x.site)">
+                  {{ ouverture() === x.site ? 'Ouverture…' : 'Reconnecter' }}<span class="sr-only"> {{ nomSite(x.site) }}</span></button>
+                <button type="button" class="btn t" (click)="demanderOubli(x.site)">Oublier<span class="sr-only"> {{ nomSite(x.site) }}</span></button>
+              </div>
+            }
+            @default {
+              <p class="muet">Connectez-vous une fois : votre équipe pourra ensuite utiliser ce compte.</p>
+              <button type="button" class="btn debut" [disabled]="!!ouverture()" (click)="connecter(x.site)">
+                {{ ouverture() === x.site ? 'Ouverture…' : 'Connecter' }}<span class="sr-only"> {{ nomSite(x.site) }}</span></button>
+            }
+          }
+        </li>
+      }
+    </ul>
+  }
+}
+
+@if (oubli(); as site) {
+  <div class="voile">
+    <div class="dialogue" role="dialog" aria-modal="true" aria-labelledby="t-oubli">
+      <h2 id="t-oubli">Oublier {{ nomSite(site) }} ?</h2>
+      <p>Votre équipe ne pourra plus utiliser ce compte. Vous pourrez vous reconnecter plus tard.</p>
+      @if (erreurEnvoi()) { <div class="msg er" role="alert"><span>{{ erreurEnvoi() }}</span></div> }
+      <div class="rang">
+        <button type="button" class="btn d" [disabled]="envoi()" (click)="oublier()">{{ envoi() ? 'Envoi…' : 'Oublier' }}</button>
+        <button type="button" class="btn" [disabled]="envoi()" (click)="fermer()">Garder</button>
+      </div>
+    </div>
+  </div>
+}
