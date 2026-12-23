@@ -1,16 +1,17 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, lireErreur } from '../../../core/api/api';
-import { LimitesOffre } from '../../../core/api/modeles';
+import { LimitesOffre, ResumeVentes } from '../../../core/api/modeles';
 import { AuthService } from '../../../core/services/auth.service';
 import { ConversationService } from '../../../core/services/conversation.service';
 import { PlanService } from '../../../core/services/plan.service';
 import { EntetePageComponent } from '../../../shared/entete-page/entete-page.component';
+import { EtatVentes, VentesComponent } from '../ventes/ventes.component';
 
 /** Tableau de bord d'accueil : ce que l'offre permet, et où en est l'entreprise ce mois-ci. */
 @Component({
   selector: 'app-dashboard-page',
-  imports: [RouterLink, EntetePageComponent],
+  imports: [RouterLink, EntetePageComponent, VentesComponent],
   templateUrl: './dashboard-page.component.html'
 })
 export class DashboardPageComponent {
@@ -21,6 +22,14 @@ export class DashboardPageComponent {
 
   limits = signal<LimitesOffre | null>(null);
   error = signal('');
+
+  /**
+   * « Mes ventes » : en préparation tant que le serveur n'a pas de route pour les ventes
+   * (module BI en attente). Le jour où elle existe : la charger ici (chargement, erreur,
+   * vide ou pret) et remplir `ventes`.
+   */
+  ventesEtat = signal<EtatVentes>('preparation');
+  ventes = signal<ResumeVentes | null>(null);
 
   /** Part des jetons d'IA consommée ce mois-ci, en % (null : sans limite). */
   tokenShare = computed(() => {

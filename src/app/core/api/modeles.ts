@@ -766,3 +766,25 @@ export interface ConnaissanceAjoutee {
   statut: 'propose' | 'valide';
   modifie_le: string;
 }
+
+// ---------- Ventes (tableau de bord) ----------
+
+/**
+ * PROPOSITION : aucune route du serveur ne donne encore ces chiffres (module BI, M04, « en
+ * attente » au cahier des charges). Forme à valider avec le backend avant de brancher la section.
+ */
+export interface ResumeVentes {
+  /** Code ISO 4217 : TND, EUR… */
+  devise: string;
+  /** Mois en cours, ou en partie. */
+  periode: { debut: string; fin: string };
+  chiffre_affaires: number;
+  /** Même période du mois précédent ; null si inconnue. */
+  chiffre_affaires_precedent: number | null;
+  /** Cinq au plus, du plus vendu au moins vendu. */
+  meilleurs_produits: { nom: string; montant: number; quantite: number }[];
+  /** Ventes par jour de la semaine, 0 = lundi … 6 = dimanche. */
+  jours: { jour: number; montant: number }[];
+  /** Ventes des jours qui précèdent et qui suivent chaque publication. */
+  publications: { titre: string; reseau: string; date: string; ventes_avant: number; ventes_apres: number }[];
+}

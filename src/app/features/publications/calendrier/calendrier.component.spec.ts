@@ -8,6 +8,13 @@ import { profil } from '../../../testing/profil';
 import { OFFRE_FREE, OFFRE_PREMIUM, publication } from '../../../testing/publication';
 import { CalendrierComponent, lundi } from './calendrier.component';
 
+/** Dans une heure, sans passer minuit (sinon « expire demain » à 23 h). */
+function plusTardAujourdhui() {
+  const fin = new Date();
+  fin.setHours(23, 59, 59, 0);
+  return new Date(Math.min(Date.now() + 3_600_000, Math.max(Date.now() + 1000, fin.getTime() - 1000)));
+}
+
 describe('Publications : calendrier', () => {
   let serveur: HttpTestingController;
 
@@ -24,7 +31,7 @@ describe('Publications : calendrier', () => {
     const fixture = TestBed.createComponent(CalendrierComponent);
     if (!o.permissions || o.permissions.includes('publications:valider')) {
       serveur.expectOne('/v1/publications/validations-urgentes').flush([
-        { id: 'u1', publication: pubs[0] ?? publication(), motif_urgence: 'Offre du jour', forcer: true, expire_le: new Date(Date.now() + 3_600_000).toISOString() },
+        { id: 'u1', publication: pubs[0] ?? publication(), motif_urgence: 'Offre du jour', forcer: true, expire_le: plusTardAujourdhui().toISOString() },
       ]);
     }
     serveur.match(r => r.url.startsWith('/v1/publications?'))[0].flush(pubs);

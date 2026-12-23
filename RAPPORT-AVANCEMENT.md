@@ -51,6 +51,7 @@ l'ancienne interface (section 5).
 | Base de connaissances | ✅ Nouveau (lot 8) | `GET /connaissances/base`, `PUT /connaissances/elements/{cle}`, `POST /connaissances/propositions/{id}/decision`, `GET/POST /connaissances`, `POST /connaissances/{id}/validation`, `DELETE /connaissances/{id}` |
 | Comptes IA | ❌ Retiré (23/12) | Page retirée à la demande, remplacée par Réseaux sociaux ; les routes `/comptes-ia` restent au serveur |
 | Réseaux sociaux (Facebook, TikTok ; Instagram annoncé) | ✅ Page à part (23/12) | `GET /connecteurs/facebook`, `GET /connecteurs/tiktok`, `GET /connecteurs/tiktok/createur`, `POST /connecteurs/{reseau}/connexion`, `PUT /connecteurs/facebook/page`, `DELETE /connecteurs/{reseau}` ; Instagram : aucune route (lot 2 du backend) |
+| Mes ventes (tableau de bord) | ⏳ Interface prête, en préparation | Aucune route : module BI (M04) « en attente » au backend ; forme proposée `ResumeVentes` à valider |
 
 ## 3. Choix techniques
 
@@ -819,6 +820,27 @@ Source : maquettes `Plans`, `Connaissances`, `ComptesIA`, captures `4-priorite-3
     tout moment. Chaque phrase correspond à ce que fait le serveur.
 - Vérifié : 194 tests verts (2 nouveaux), build réussi ; captures 1440 et 390 px, clair et
   sombre, comptes connectés et non connectés.
+
+### 23 décembre 2026 : section « Mes ventes » dans le tableau de bord
+
+- Demande : une interface d'analyse des ventes (à la place de Power BI) dans le tableau de bord.
+- Section `app-ventes` (`features/dashboard/ventes/`) : chiffre d'affaires du mois et son
+  évolution écrite (« +12 % par rapport au mois dernier ») ; cinq produits les plus vendus
+  (barres horizontales, valeur au bout) ; meilleurs jours (colonnes du lundi au dimanche, le
+  meilleur plus foncé et écrit en toutes lettres) ; effet des publications (ventes avant →
+  après, écart écrit). Une série par graphique : une couleur, pas de légende ; états
+  chargement, vide, erreur.
+- Aucune route ne donne encore les ventes : le module BI (M04) du backend est « en attente »
+  au cahier des charges (1.3). La section s'affiche donc « En préparation » : formes grises,
+  aucun chiffre, et l'annonce de l'import du fichier de ventes (Excel ou CSV). Rien n'est
+  inventé ; le type `ResumeVentes` est une proposition à valider avec le backend.
+- Le jour où la route existe : la charger dans `DashboardPageComponent` (`ventesEtat`,
+  `ventes`) ; la section n'a pas à changer si la forme est retenue.
+- Au passage : test du calendrier qui échouait après 23 h (expiration « dans une heure »
+  passée à demain) ; l'expiration reste désormais dans la journée.
+- Vérifié : 198 tests verts (4 nouveaux), build réussi ; captures 1440 et 390 px, clair et
+  sombre, en préparation et avec des ventes d'exemple (affichées le temps de la capture,
+  jamais commitées).
 
 ## 7. Prochaines étapes
 

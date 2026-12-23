@@ -1,0 +1,59 @@
+// « Mes ventes » : quatre blocs ; une série par graphique, couleur principale, grille absente.
+:host{display:block;margin:24px 0}
+h2{margin:0;font:700 20px/28px var(--f-title)}
+.fort{font-weight:600}
+.ventes{gap:20px}
+.tete{display:flex;align-items:center;gap:12px}
+.tete .tuile{width:40px;height:40px;background:var(--lavande);color:var(--violet-texte)}
+.titre{flex:1;min-width:0}
+
+.grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.bloc{display:flex;flex-direction:column;gap:12px;padding:18px;border:1px solid var(--line);border-radius:var(--r-10);min-width:0}
+.nom-bloc{display:flex;align-items:center;gap:8px;font:600 15px/22px var(--f-text)}
+.nom-bloc app-icone{color:var(--violet-texte)}
+
+// Chiffre d'affaires
+.chiffre{font:700 34px/40px var(--f-title);letter-spacing:-.01em}
+.evolution{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:4px 10px;border-radius:var(--r-6);
+  background:var(--lavande);font-size:14px;line-height:20px}
+.evolution.hausse{background:var(--succes-fond);color:var(--succes)}
+.evolution.baisse{background:var(--alerte-fond);color:var(--alerte)}
+
+// Barres horizontales (produits)
+.barres{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.ligne-barre{display:flex;justify-content:space-between;gap:12px;font-size:14px;line-height:20px}
+.nom-barre{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.valeur{flex:none;font-weight:600;font-variant-numeric:tabular-nums}
+.piste{display:block;height:8px;margin-top:4px;border-radius:4px;background:var(--lavande)}
+.barre{display:block;height:100%;border-radius:4px;background:var(--principal)}
+
+// Colonnes (jours)
+.colonnes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end}
+.colonnes li{display:flex;flex-direction:column;align-items:center;gap:6px}
+.colonne{display:flex;align-items:flex-end;width:100%;max-width:32px;height:96px}
+.colonne span{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--principal);opacity:.55}
+.colonnes li.max .colonne span{opacity:1}
+.jour{font-size:12px;line-height:16px;color:var(--ink-muted)}
+.colonnes li.max .jour{color:var(--ink);font-weight:600}
+
+// Publications
+.publications{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.publications li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0}
+.publications li + li{border-top:1px solid var(--line)}
+.texte-pub{min-width:0}
+.chiffres-pub{flex:none;align-items:flex-end;text-align:right;font-variant-numeric:tabular-nums}
+
+// Aperçu en préparation : formes grises, aucun chiffre.
+.apercu{background:var(--surface)}
+.fantome{display:block;height:12px;width:70%;border-radius:6px;background:var(--line)}
+.fantome.court{width:45%}
+.grand-fantome{height:34px;width:55%;border-radius:8px}
+.fantomes-barres{display:flex;flex-direction:column;gap:8px}
+.fantomes-barres span{display:block;height:8px;border-radius:4px;background:var(--line)}
+.fantomes-colonnes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:64px}
+.fantomes-colonnes span{display:block;border-radius:4px 4px 0 0;background:var(--line)}
+
+@media (max-width:760px){
+  .grille{grid-template-columns:minmax(0,1fr)}
+  .chiffre{font-size:28px;line-height:34px}
+}

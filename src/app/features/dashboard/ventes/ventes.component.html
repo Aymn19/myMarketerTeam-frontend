@@ -1,0 +1,132 @@
+<section class="carte ventes" aria-labelledby="t-ventes">
+  <div class="tete">
+    <span class="tuile" aria-hidden="true"><app-icone nom="module-rapports" [taille]="22" /></span>
+    <div class="pile serre titre">
+      <h2 id="t-ventes">Mes ventes</h2>
+      <span class="petit muet">
+        @if (etat() === 'pret' && resume()) { {{ mois() }} · } Ce qui se vend, quand, et ce que vos publications y changent.
+      </span>
+    </div>
+    @if (etat() === 'preparation') { <span class="badge">En préparation</span> }
+  </div>
+
+  @switch (etat()) {
+    @case ('preparation') {
+      <!-- Aperçu : formes grises, sans aucun chiffre (aucune donnée n'existe encore). -->
+      <div class="grille">
+        <div class="bloc apercu">
+          <span class="nom-bloc"><app-icone nom="module-depenses" [taille]="18" />Chiffre d'affaires du mois</span>
+          <span class="fantome grand-fantome" aria-hidden="true"></span>
+          <span class="petit muet">Comparé au mois dernier.</span>
+        </div>
+        <div class="bloc apercu">
+          <span class="nom-bloc"><app-icone nom="module-contenus" [taille]="18" />Produits les plus vendus</span>
+          <span class="fantomes-barres" aria-hidden="true">
+            <span style="width:90%"></span><span style="width:70%"></span><span style="width:52%"></span><span style="width:36%"></span>
+          </span>
+          <span class="petit muet">Vos cinq meilleurs produits.</span>
+        </div>
+        <div class="bloc apercu">
+          <span class="nom-bloc"><app-icone nom="module-calendrier" [taille]="18" />Meilleurs jours</span>
+          <span class="fantomes-colonnes" aria-hidden="true">
+            <span style="height:40%"></span><span style="height:55%"></span><span style="height:45%"></span><span style="height:60%"></span>
+            <span style="height:80%"></span><span style="height:100%"></span><span style="height:30%"></span>
+          </span>
+          <span class="petit muet">Les jours où vos clients achètent le plus.</span>
+        </div>
+        <div class="bloc apercu">
+          <span class="nom-bloc"><app-icone nom="module-campagnes" [taille]="18" />Effet des publications</span>
+          <span class="fantome" aria-hidden="true"></span><span class="fantome court" aria-hidden="true"></span>
+          <span class="petit muet">Vos ventes avant et après chaque publication.</span>
+        </div>
+      </div>
+      <div class="msg"><app-icone nom="statut-information" [taille]="20" />
+        <span>Le calcul de vos ventes arrive bientôt. Vous pourrez importer votre fichier de ventes (Excel ou CSV) :
+          vos chiffres s'afficheront ici, et votre équipe s'en servira pour ses conseils.</span></div>
+    }
+    @case ('chargement') { <app-etat-liste etat="chargement" chargement="Chargement de vos ventes…" /> }
+    @case ('erreur') {
+      <app-etat-liste etat="erreur" [message]="erreur()" texteErreur="Vos ventes n'ont pas pu être chargées." (reessayer)="reessayer.emit()" />
+    }
+    @case ('vide') {
+      <app-etat-liste etat="vide" icone="module-rapports" titreVide="Aucune vente ce mois-ci"
+        texteVide="Dès que vos ventes seront importées, elles s'afficheront ici." />
+    }
+    @default {
+      @if (resume(); as r) {
+        <div class="grille">
+          <!-- Chiffre d'affaires : un nombre, pas un graphique. -->
+          <div class="bloc">
+            <span class="nom-bloc"><app-icone nom="module-depenses" [taille]="18" />Chiffre d'affaires du mois</span>
+            <span class="chiffre">{{ montant(r.chiffre_affaires) }}</span>
+            @let e = evolution();
+            @if (e !== null) {
+              <span class="evolution" [class.hausse]="e > 0" [class.baisse]="e < 0">
+                <app-icone [nom]="e > 0 ? 'ui-chevron-haut' : e < 0 ? 'ui-chevron-bas' : 'statut-information'" [taille]="18" />
+                <span><span class="fort">{{ texteEcart(e) }}</span> par rapport au mois dernier ({{ montant(r.chiffre_affaires_precedent!) }})</span>
+              </span>
+            } @else {
+              <span class="petit muet">Pas encore de mois précédent pour comparer.</span>
+            }
+          </div>
+
+          <!-- Produits : barres horizontales, une série, valeur écrite au bout. -->
+          <div class="bloc">
+            <span class="nom-bloc" id="t-produits"><app-icone nom="module-contenus" [taille]="18" />Produits les plus vendus</span>
+            @if (r.meilleurs_produits.length) {
+              <ol class="barres" aria-labelledby="t-produits">
+                @for (p of r.meilleurs_produits.slice(0, 5); track p.nom) {
+                  <li [title]="p.nom + ' : ' + montant(p.montant) + ', ' + p.quantite + ' vendu' + (p.quantite > 1 ? 's' : '')">
+                    <span class="ligne-barre"><span class="nom-barre">{{ p.nom }}</span><span class="valeur">{{ montant(p.montant) }}</span></span>
+                    <span class="piste" aria-hidden="true"><span class="barre" [style.width.%]="part(p.montant, produitMax())"></span></span>
+                  </li>
+                }
+              </ol>
+            } @else { <span class="petit muet">Aucun produit vendu pour l'instant.</span> }
+          </div>
+
+          <!-- Jours : colonnes du lundi au dimanche ; le meilleur jour, plus foncé, est aussi écrit. -->
+          <div class="bloc">
+            <span class="nom-bloc" id="t-jours"><app-icone nom="module-calendrier" [taille]="18" />Meilleurs jours</span>
+            @if (meilleurJour(); as mj) {
+              <span class="petit">Votre meilleur jour : <span class="fort">{{ mj.toLowerCase() }}</span>.</span>
+              <ul class="colonnes" aria-labelledby="t-jours">
+                @for (j of semaine(); track j.nom) {
+                  <li [class.max]="j.montant === jourMax()" [title]="j.nom + ' : ' + montant(j.montant)">
+                    <span class="sr-only">{{ j.nom }} : {{ montant(j.montant) }}</span>
+                    <span class="colonne" aria-hidden="true"><span [style.height.%]="part(j.montant, jourMax())"></span></span>
+                    <span class="jour" aria-hidden="true">{{ j.court }}</span>
+                  </li>
+                }
+              </ul>
+            } @else { <span class="petit muet">Pas encore assez de ventes pour comparer les jours.</span> }
+          </div>
+
+          <!-- Publications : avant → après, l'écart écrit en toutes lettres. -->
+          <div class="bloc">
+            <span class="nom-bloc"><app-icone nom="module-campagnes" [taille]="18" />Effet des publications</span>
+            @if (r.publications.length) {
+              <ul class="publications">
+                @for (p of r.publications.slice(0, 4); track p.titre + p.date) {
+                  @let d = ecart(p.ventes_avant, p.ventes_apres);
+                  <li>
+                    <span class="pile serre texte-pub">
+                      <span class="nom-barre">{{ p.titre }}</span>
+                      <span class="petit muet">{{ reseau(p.reseau) }} · {{ date(p.date) }}</span>
+                    </span>
+                    <span class="pile serre chiffres-pub">
+                      <span class="petit">{{ montant(p.ventes_avant) }} → {{ montant(p.ventes_apres) }}</span>
+                      @if (d !== null) {
+                        <span class="evolution petit" [class.hausse]="d > 0" [class.baisse]="d < 0"><span class="fort">{{ texteEcart(d) }}</span></span>
+                      }
+                    </span>
+                  </li>
+                }
+              </ul>
+            } @else { <span class="petit muet">Aucune publication ce mois-ci.</span> }
+          </div>
+        </div>
+      }
+    }
+  }
+</section>
