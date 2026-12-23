@@ -51,7 +51,7 @@ export class ShellComponent {
     { chemin: 'identite', libelle: 'Identité de marque', icone: 'module-identite-marque', visible: () => true },
     { chemin: 'connaissances', libelle: 'Base de connaissances', icone: 'ui-connaissances', visible: () => true },
     { chemin: 'collaborateurs', libelle: 'Collaborateurs', icone: 'ui-collaborateurs', visible: () => this.droits.administrateur() },
-    { chemin: 'comptes-ia', libelle: 'Comptes IA', icone: 'ui-comptes-ia', visible: () => this.droits.modifierEntreprise() },
+    { chemin: 'reseaux', libelle: 'Réseaux sociaux', icone: 'module-connexions', visible: () => true },
     { chemin: 'consommation', libelle: 'Consommation', icone: 'ui-consommation', visible: () => true },
     { chemin: 'restauration', libelle: 'Restauration', icone: 'ui-restauration', visible: () => this.droits.restaurer() },
     { chemin: 'contact', libelle: 'Contact plateforme', icone: 'ui-contact', visible: () => true },

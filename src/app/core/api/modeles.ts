@@ -766,30 +766,3 @@ export interface ConnaissanceAjoutee {
   statut: 'propose' | 'valide';
   modifie_le: string;
 }
-
-// ---------- Comptes IA ----------
-
-export interface CompteIA {
-  site: string;
-  statut: string;
-}
-
-export interface ComptesIA {
-  sites: string[];
-  comptes: CompteIA[];
-}
-
-export interface SessionConnexion {
-  session_id: string;
-  largeur: number;
-  hauteur: number;
-}
-
-export interface Geste {
-  type: 'clic' | 'texte' | 'touche' | 'defiler';
-  x?: number;
-  y?: number;
-  texte?: string;
-  touche?: 'Enter' | 'Tab' | 'Backspace' | 'Escape';
-  delta?: number;
-}

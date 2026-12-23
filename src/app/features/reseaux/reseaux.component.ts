@@ -1,13 +1,14 @@
-import { Component, HostListener, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Api, lireErreur } from '../../../core/api/api';
-import { CompteReseau, CreateurTikTok, Reseau } from '../../../core/api/modeles';
-import { ADRESSE_OFFRES, Droits } from '../../../core/droits';
-import { dateJour, initiale, RESEAUX } from '../../../core/libelles';
-import { OffreService } from '../../../core/services/offre.service';
-import { BadgeEtatComponent } from '../../../shared/badge-etat/badge-etat.component';
-import { EtatListeComponent } from '../../../shared/etat-liste/etat-liste.component';
-import { IconeComponent } from '../../../shared/icone/icone.component';
+import { Api, lireErreur } from '../../core/api/api';
+import { CompteReseau, CreateurTikTok, Reseau } from '../../core/api/modeles';
+import { ADRESSE_OFFRES, Droits } from '../../core/droits';
+import { dateJour, initiale, RESEAUX } from '../../core/libelles';
+import { OffreService } from '../../core/services/offre.service';
+import { BadgeEtatComponent } from '../../shared/badge-etat/badge-etat.component';
+import { EntetePageComponent } from '../../shared/entete-page/entete-page.component';
+import { EtatListeComponent } from '../../shared/etat-liste/etat-liste.component';
+import { IconeComponent } from '../../shared/icone/icone.component';
 
 /** Retour du site du réseau (/reseaux?facebook=…) : motifs d'échec écrits par le serveur. */
 const ECHECS: Record<string, (nom: string) => string> = {
@@ -17,16 +18,48 @@ const ECHECS: Record<string, (nom: string) => string> = {
   aucune_page: () => 'Aucune Page n’a été autorisée : recommencez et cochez au moins une Page Facebook.',
 };
 
-export type EtatCarte = 'hors_offre' | 'non_disponible' | 'connecte' | 'expire' | 'non_connecte';
+/** Les réseaux de l'écran. Instagram n'a pas encore de connecteur côté serveur (lot 2) : carte sans action. */
+export type CarteReseau = Reseau | 'instagram';
+export type EtatCarte = 'hors_offre' | 'non_disponible' | 'connecte' | 'expire' | 'non_connecte' | 'bientot';
+
+export interface PresentationReseau {
+  nom: string;
+  accroche: string;
+  /** Ce que l'équipe pourra faire une fois le compte connecté. */
+  usages: string[];
+  /** Ce qu'il faut avoir avant de cliquer sur « Connecter ». */
+  prerequis: string;
+}
+
+export const PRESENTATIONS: Record<CarteReseau, PresentationReseau> = {
+  facebook: {
+    nom: 'Facebook',
+    accroche: 'La Page Facebook de votre entreprise.',
+    usages: ['Publier sur votre Page les contenus que vous validez', 'Lire la présentation et les abonnés de la Page pour la veille'],
+    prerequis: 'Il vous faut une Page Facebook dont vous êtes administrateur. Pendant la connexion, cochez la ou les Pages à autoriser.',
+  },
+  instagram: {
+    nom: 'Instagram',
+    accroche: 'Le compte Instagram de votre entreprise.',
+    usages: [],
+    prerequis: 'La connexion d’Instagram arrive dans une prochaine version de la plateforme. En attendant, votre équipe prépare vos contenus pour Facebook et TikTok.',
+  },
+  tiktok: {
+    nom: 'TikTok',
+    accroche: 'Le compte TikTok de votre entreprise.',
+    usages: ['Publier vos vidéos et vos photos', 'Choisir qui peut voir chaque publication'],
+    prerequis: 'Connectez-vous avec le compte TikTok de l’entreprise, pas avec un compte personnel.',
+  },
+};
 
 /**
- * Réseaux connectés : état de la Page Facebook et du compte TikTok, choix de la Page,
- * connexion (sur le site du réseau, retour ici) et déconnexion. Gestion réservée à
- * `entreprise:modifier` ; les autres voient l'état.
+ * Réseaux sociaux : état de la Page Facebook et du compte TikTok, choix de la Page,
+ * connexion (sur le site du réseau, retour ici) et déconnexion ; Instagram annoncé.
+ * Gestion réservée à `entreprise:modifier` ; les autres voient l'état.
  */
 @Component({
   selector: 'app-reseaux',
-  imports: [BadgeEtatComponent, EtatListeComponent, IconeComponent],
+  imports: [BadgeEtatComponent, EntetePageComponent, EtatListeComponent, IconeComponent],
   templateUrl: './reseaux.component.html',
   styleUrl: './reseaux.component.scss',
 })
@@ -37,7 +70,11 @@ export class ReseauxComponent {
   private offre = inject(OffreService);
   readonly droits = inject(Droits);
   readonly adresseOffres = ADRESSE_OFFRES;
+  /** Réseaux branchés au serveur. */
   readonly reseaux: Reseau[] = ['facebook', 'tiktok'];
+  /** Ordre d'affichage des cartes. */
+  readonly cartes: CarteReseau[] = ['facebook', 'instagram', 'tiktok'];
+  readonly presentations = PRESENTATIONS;
   readonly date = dateJour;
   readonly initiale = initiale;
 
@@ -49,6 +86,13 @@ export class ReseauxComponent {
   echec = signal('');
   envoi = signal(false);
   deconnexion = signal<Reseau | null>(null);
+
+  /** « 1 réseau connecté sur 2 disponibles » : les réseaux connectables avec cette offre. */
+  readonly bilan = computed(() => {
+    const disponibles = this.reseaux.filter(r => !['hors_offre', 'non_disponible'].includes(this.etat(r)));
+    const connectes = this.reseaux.filter(r => this.etat(r) === 'connecte').length;
+    return { connectes, disponibles: disponibles.length };
+  });
 
   constructor() {
     this.lireRetour();
@@ -90,16 +134,27 @@ export class ReseauxComponent {
   }
 
   nom(r: string) {
-    return RESEAUX[r] ?? r;
+    return PRESENTATIONS[r as CarteReseau]?.nom ?? RESEAUX[r] ?? r;
   }
 
-  etat(r: Reseau): EtatCarte {
+  etat(r: CarteReseau): EtatCarte {
+    if (r === 'instagram') return 'bientot';
     const c = this.comptes()[r];
     if (!this.offre.reseauInclus(r)) return 'hors_offre';
     if (!c?.application_configuree) return 'non_disponible';
     if (c.connecte) return 'connecte';
     if (c.statut === 'expire') return 'expire';
     return 'non_connecte';
+  }
+
+  compte(r: CarteReseau): CompteReseau | undefined {
+    return r === 'instagram' ? undefined : this.comptes()[r];
+  }
+
+  /** Nom de la Page Facebook choisie. */
+  pageChoisie() {
+    const f = this.comptes().facebook;
+    return f?.pages?.find(p => p.id === f.page_id)?.nom ?? f?.nom_affiche ?? null;
   }
 
   pageSansDroit() {

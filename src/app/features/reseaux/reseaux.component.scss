@@ -1,0 +1,77 @@
+// Réseaux sociaux : étapes, une carte par réseau (logo, état, actions en bas), garanties.
+:host{display:flex;flex-direction:column;gap:24px;color:var(--ink)}
+h2{margin:0}
+p{margin:0}
+.fort{font-weight:600}
+.debut{align-self:flex-start}
+
+// Comment connecter un réseau
+.etapes{gap:20px}
+.etapes h2{font:700 18px/26px var(--f-title)}
+.bilan{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--r-pilule);
+  background:var(--lavande);color:var(--violet-texte);font:500 14px/20px var(--f-text)}
+.bilan.complet{background:var(--succes-fond);color:var(--succes)}
+.liste-etapes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;counter-reset:none}
+.liste-etapes li{position:relative;display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:var(--r-10);background:var(--surface)}
+.numero{width:32px;height:32px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;
+  background:var(--principal);color:#fff;font:700 15px/1 var(--f-title)}
+
+// Cartes des réseaux
+.cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;align-items:stretch}
+.reseau{position:relative;overflow:hidden;gap:18px;transition:border-color .2s,box-shadow .2s}
+// Liseré aux couleurs du réseau en haut de la carte.
+.reseau::before{content:'';position:absolute;inset:0 0 auto 0;height:4px;background:var(--couleur-reseau)}
+.reseau[data-reseau='facebook']{--couleur-reseau:#1877F2}
+.reseau[data-reseau='instagram']{--couleur-reseau:linear-gradient(90deg,#FEDA75,#FA7E1E,#D62976,#4F5BD5)}
+.reseau[data-reseau='tiktok']{--couleur-reseau:linear-gradient(90deg,#25F4EE,#010101 50%,#FE2C55)}
+.reseau.actif{border-color:var(--succes)}
+.reseau:hover{box-shadow:0 8px 24px rgba(11,15,59,.08)}
+.reseau.attente{background:var(--surface)}
+.reseau.attente .logo{filter:saturate(.55);opacity:.8}
+
+.tete{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:'logo nom' 'logo badge';column-gap:14px;row-gap:6px;align-items:center}
+.logo{grid-area:logo;display:inline-flex;width:48px;height:48px;border-radius:12px;box-shadow:0 2px 6px rgba(11,15,59,.15);align-self:start}
+.logo svg{display:block}
+.nom-reseau{grid-area:nom;min-width:0}
+.nom-reseau h2{font:700 20px/28px var(--f-title)}
+.tete > :last-child{grid-area:badge;justify-self:start}
+
+.usages{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.usages li{display:flex;gap:8px;align-items:flex-start;font-size:15px;line-height:22px}
+.usages app-icone{color:var(--succes);margin-top:2px}
+.conseil{display:flex;gap:8px;align-items:flex-start;padding:12px 14px;border-radius:var(--r-10);background:var(--lavande);color:var(--ink)}
+.conseil app-icone{color:var(--violet-texte);margin-top:1px}
+// Les actions restent en bas : les cartes d'une rangée s'alignent.
+.bas{margin-top:auto}
+
+.pages{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:8px}
+.pages legend{font-weight:600;margin-bottom:8px;padding:0}
+.page{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-10);cursor:pointer}
+.page.choisie{border-color:var(--violet-texte);background:var(--lavande)}
+.page input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--principal)}
+.page.inactive{color:var(--ink-muted);cursor:not-allowed}
+.grand{flex:1;min-width:0;overflow-wrap:break-word;gap:4px}
+.grand .badge{align-self:flex-start}
+.profil{display:flex;align-items:center;gap:16px;padding:16px;border-radius:var(--r-10);background:var(--lavande)}
+.avatar{width:56px;height:56px;border-radius:28px;background:var(--surface-raised);display:inline-flex;align-items:center;justify-content:center;
+  overflow:hidden;flex:none;font-weight:600}
+.avatar img{width:100%;height:100%;object-fit:cover}
+
+// Garanties
+.garanties{gap:18px}
+.titre-garanties{gap:12px;flex-wrap:nowrap}
+.titre-garanties h2{font:700 18px/26px var(--f-title)}
+.titre-garanties .tuile{width:40px;height:40px;background:var(--lavande);color:var(--violet-texte)}
+.liste-garanties{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px}
+.liste-garanties li{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:22px}
+.liste-garanties app-icone{color:var(--violet-texte);margin-top:1px}
+
+@media (max-width:1000px){
+  .liste-etapes{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:760px){
+  .liste-garanties{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){
+  .reseau{transition:none}
+}

@@ -171,6 +171,34 @@ describe('QuestionnairePageComponent', () => {
     expect(c.enEdition()).toBeNull();
   });
 
+  it('« Ce que nous savons déjà » : libellés des types, majuscule, repli au-delà de cinq', async () => {
+    const el = (cle: string, libelle: string, t: string) =>
+      ({ cle, libelle, valeur: t, texte: t, source: 'inscription', statut: 'validee', date: null });
+    const f = await ouvrir(etat({ question: QUESTION,
+      types_disponibles: [{ code: 'service_en_ligne', libelle: 'Service en ligne', exemples: '' },
+        { code: 'boutique', libelle: 'Boutique', exemples: '' }],
+      types: ['service_en_ligne', 'boutique'], type_principal: 'service_en_ligne',
+      connu: [el('activite', 'Activité', 'cours en ligne'), el('pays', 'Pays', 'TN'), el('email', 'E-mail', 'a@b.fr'),
+        el('ville', 'Ville', 'Tunis'), el('telephone', 'Téléphone', '+216'),
+        el('types_activite', "Types d'activité", 'types : service_en_ligne, principal : service_en_ligne'),
+        el('local', 'Local', 'non')] }));
+    const c = f.componentInstance;
+    const e = c.etat()!;
+    expect(c.texteConnu(e, e.connu[0])).toBe('Cours en ligne');
+    expect(c.texteConnu(e, e.connu[2])).toBe('a@b.fr');
+    expect(c.texteConnu(e, e.connu[5])).toBe('Service en ligne (principal), Boutique');
+    expect(texte(f)).toContain('7 informations');
+    expect(f.nativeElement.querySelectorAll('.ligne-connu').length).toBe(5);
+    expect(texte(f)).not.toContain('service_en_ligne');
+    const deplier = f.nativeElement.querySelector('.deplier') as HTMLButtonElement;
+    expect(deplier.textContent).toContain('Voir 2 de plus');
+    deplier.click();
+    f.detectChanges();
+    expect(f.nativeElement.querySelectorAll('.ligne-connu').length).toBe(7);
+    expect(texte(f)).toContain('Service en ligne (principal), Boutique');
+    expect(deplier.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('photos : contrôle le format et le poids avant l’envoi', async () => {
     const f = await ouvrir(etat({ etat: 'images',
       exigences_images: { produit: { minimum: 1, retenues: 0, en_attente: 0, manquantes: 1 } } }));

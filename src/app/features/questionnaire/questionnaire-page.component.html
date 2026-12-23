@@ -1,13 +1,10 @@
-<header class="tetiere">
-  <img class="marque" src="/logos/logo-clair-slogan.png" alt="myMarketerTeam" width="210" height="47">
-  <app-bouton-theme />
-</header>
-
-<main class="parcours" id="contenu">
+<div class="parcours">
+  <app-entete-page titre="Questionnaire d’accueil"
+    intro="Présentez votre activité à votre équipe : elle s’en sert pour tout son travail. Vos réponses sont enregistrées à chaque étape." />
   @if (!etat()) {
     @if (erreurChargement()) {
       <section class="carte centre" aria-labelledby="t-erreur">
-        <h1 id="t-erreur" class="titre-moyen">Le questionnaire ne s'affiche pas</h1>
+        <h2 id="t-erreur" class="titre-moyen">Le questionnaire ne s'affiche pas</h2>
         <div class="msg er" role="alert"><app-icone nom="statut-echec" [taille]="20" /><span>{{ erreurChargement() }}</span></div>
         <button class="btn p" type="button" (click)="charger()">Réessayer</button>
       </section>
@@ -24,7 +21,7 @@
       <!-- Collaborateur : il ne voit jamais les questions. -->
       <section class="carte centre attente" aria-labelledby="t-collab">
         <div class="tuile"><app-icone nom="ui-collaborateurs" [taille]="22" /></div>
-        <h1 id="t-collab" class="titre-moyen">Votre administrateur termine la présentation de l'entreprise</h1>
+        <h2 id="t-collab" class="titre-moyen">Votre administrateur termine la présentation de l'entreprise</h2>
         <p class="muet">Vous pourrez travailler avec l'équipe dès que ce sera fini. Revenez un peu plus tard.</p>
         <button class="btn" type="button" (click)="deconnecter()">Se déconnecter</button>
       </section>
@@ -34,7 +31,7 @@
         @case ('certification') {
           <section class="carte etroite" aria-labelledby="t-certif">
             <ng-container *ngTemplateOutlet="leo; context: { $implicit: e }" />
-            <h1 id="t-certif" class="titre-grand">Présentez votre entreprise à votre équipe</h1>
+            <h2 id="t-certif" class="titre-grand">Présentez votre entreprise à votre équipe</h2>
             <p>{{ e.intervenant.prenom }} vous pose {{ maximum() }} questions au plus. Tant que le résumé n'est pas validé, aucun agent ne travaille.</p>
             @if (certificationPerimee()) {
               <div class="msg al" role="alert"><app-icone nom="statut-alerte" [taille]="20" /><span>Le texte de la certification a changé : relisez-le.</span></div>
@@ -56,7 +53,7 @@
         @case ('preparation') {
           <section class="carte centre attente" aria-live="polite">
             <app-losange [pense]="true" [taille]="32" />
-            <h1 class="titre-moyen">{{ e.intervenant.prenom }} prépare vos questions…</h1>
+            <h2 class="titre-moyen">{{ e.intervenant.prenom }} prépare vos questions…</h2>
             <p class="muet">Il relit ce que vous avez déjà donné à l'inscription.</p>
           </section>
         }
@@ -64,7 +61,7 @@
         @case ('redaction') {
           <section class="carte centre attente" aria-live="polite">
             <app-losange [pense]="true" [taille]="32" />
-            <h1 class="titre-moyen">{{ e.intervenant.prenom }} rédige le résumé de votre entreprise…</h1>
+            <h2 class="titre-moyen">{{ e.intervenant.prenom }} rédige le résumé de votre entreprise…</h2>
             <p class="muet">Cela prend quelques secondes.</p>
           </section>
         }
@@ -72,7 +69,7 @@
         @case ('suspendu') {
           <section class="carte etroite" aria-labelledby="t-pause">
             <ng-container *ngTemplateOutlet="leo; context: { $implicit: e }" />
-            <h1 id="t-pause" class="titre-moyen">Faisons une pause</h1>
+            <h2 id="t-pause" class="titre-moyen">Faisons une pause</h2>
             <p>Cette question est indispensable : sans la réponse, votre équipe ne peut pas travailler correctement.</p>
             @if (e.question) {
               <div class="encadre">
@@ -90,7 +87,7 @@
         @case ('fin') {
           <section class="carte centre attente" aria-labelledby="t-fin">
             <div class="tuile ok"><app-icone nom="statut-valide" [taille]="22" /></div>
-            <h1 id="t-fin" class="titre-moyen">Votre équipe connaît maintenant votre entreprise</h1>
+            <h2 id="t-fin" class="titre-moyen">Votre équipe connaît maintenant votre entreprise</h2>
             <p class="muet">Le résumé validé est enregistré dans votre base de connaissances.</p>
             <button class="btn p" type="button" (click)="commencerAvecEquipe()">Commencer avec l'équipe</button>
           </section>
@@ -120,7 +117,7 @@
               @if (e.coherence) {
                 <section class="carte question" aria-labelledby="t-coherence">
                   <ng-container *ngTemplateOutlet="leo; context: { $implicit: e }" />
-                  <h1 id="t-coherence" class="titre-question">{{ e.coherence.message }}</h1>
+                  <h2 id="t-coherence" class="titre-question">{{ e.coherence.message }}</h2>
                   @if (error()) { <div class="msg er" role="alert"><span>{{ error() }}</span></div> }
                   <div class="rang">
                     <button class="btn p" type="button" [disabled]="busy()" (click)="confirmerTypes(true)">Ajouter {{ libelleType(e, e.coherence.type_suggere) }}</button>
@@ -141,7 +138,7 @@
                   </div>
                   @if (messageLecture()) { <p class="petit erreur" role="status">{{ messageLecture() }}</p> }
                   @if (q.bloquante) { <span class="badge al obligatoire">Obligatoire</span> }
-                  <h1 id="t-question" class="titre-question">{{ q.intitule }}</h1>
+                  <h2 id="t-question" class="titre-question">{{ q.intitule }}</h2>
                   @if (q.utilite) { <p class="petit muet">À quoi ça sert : {{ q.utilite }}</p> }
 
                   @if (q.relance) {
@@ -278,7 +275,7 @@
         @case ('images') {
           <section class="carte" aria-labelledby="t-photos">
             <ng-container *ngTemplateOutlet="leo; context: { $implicit: e }" />
-            <h1 id="t-photos" class="titre-question">Montrez-nous votre activité</h1>
+            <h2 id="t-photos" class="titre-question">Montrez-nous votre activité</h2>
             <p class="muet">{{ e.intervenant.prenom }} vérifie que chaque photo correspond à votre entreprise. Les données de localisation sont retirées.</p>
           </section>
           @if (error()) { <div class="msg er" role="alert"><span>{{ error() }}</span></div> }
@@ -325,7 +322,7 @@
           @let r = e.resume!;
           <section class="carte" aria-labelledby="t-resume">
             <ng-container *ngTemplateOutlet="leo; context: { $implicit: e }" />
-            <h1 id="t-resume" class="titre-question">Voici ce que j'ai compris de votre entreprise</h1>
+            <h2 id="t-resume" class="titre-question">Voici ce que j'ai compris de votre entreprise</h2>
             @if (r.structure?.synthese?.length) {
               @for (p of r.structure!.synthese; track $index) { <p>{{ p }}</p> }
             } @else {
@@ -410,7 +407,7 @@
         @case ('corrections') {
           <section class="carte etroite" aria-labelledby="t-corriger">
             <ng-container *ngTemplateOutlet="leo; context: { $implicit: e }" />
-            <h1 id="t-corriger" class="titre-question">Que faut-il corriger ?</h1>
+            <h2 id="t-corriger" class="titre-question">Que faut-il corriger ?</h2>
             <p class="muet">Cochez les points à reprendre, écrivez ce qui est faux, ou les deux. {{ e.intervenant.prenom }} refera ensuite le résumé.</p>
             <fieldset class="groupe">
               <legend class="sr-only">Points à reprendre</legend>
@@ -436,7 +433,7 @@
       }
     }
   }
-</main>
+</div>
 
 <ng-template #leo let-e>
   <div class="leo">
@@ -450,31 +447,49 @@
 
 <ng-template #connuTpl let-e>
   <aside class="carte connu" aria-labelledby="t-connu">
-    <h2 id="t-connu">Ce que nous savons déjà</h2>
-    @for (c of e.connu; track c.cle) {
-      <div class="pile serre ligne-connu">
-        <div class="rang entre sans-retour">
-          <span class="petit muet">{{ c.libelle }}</span>
-          @if (corrigeable(c.cle) && enEdition() !== c.cle) {
-            <button class="btn t modifier" type="button" [attr.aria-label]="'Modifier : ' + c.libelle" (click)="editer(c)">Modifier</button>
-          }
-        </div>
-        @if (enEdition() === c.cle) {
-          <div class="pile serre">
-            <input class="saisie" [attr.aria-label]="c.libelle" [(ngModel)]="valeurEditee" name="valeurEditee"
-                   [attr.aria-invalid]="erreurConnu() ? true : null" (keydown.escape)="annulerEdition()">
-            @if (erreurConnu()) { <span class="petit erreur" role="alert">{{ erreurConnu() }}</span> }
-            <div class="rang">
-              <button class="btn p" type="button" [disabled]="busy()" (click)="corrigerConnu(c.cle)">Enregistrer</button>
-              <button class="btn" type="button" (click)="annulerEdition()">Annuler</button>
-            </div>
-          </div>
-        } @else {
-          <span>{{ c.texte }}</span>
-        }
+    <div class="tete-connu">
+      <span class="tuile" aria-hidden="true"><app-icone nom="module-fiche-entreprise" [taille]="22" /></span>
+      <div class="pile serre">
+        <h2 id="t-connu">Ce que nous savons déjà</h2>
+        <span class="petit muet">
+          @if (e.connu.length) { {{ e.connu.length }} information{{ e.connu.length > 1 ? 's' : '' }} enregistrée{{ e.connu.length > 1 ? 's' : '' }} }
+          @else { Vos réponses s'ajoutent ici. }
+        </span>
       </div>
-    } @empty {
-      <p class="petit muet">Rien pour l'instant.</p>
+    </div>
+    @if (e.connu.length) {
+      <ul class="liste-connu" id="liste-connu">
+        @for (c of connuAffiches(e); track c.cle) {
+          <li class="ligne-connu" [class.edition]="enEdition() === c.cle">
+            <span class="libelle-connu">{{ c.libelle }}</span>
+            @if (enEdition() === c.cle) {
+              <div class="pile serre edition-connu">
+                <input class="saisie" [attr.aria-label]="c.libelle" [(ngModel)]="valeurEditee" name="valeurEditee"
+                       [attr.aria-invalid]="erreurConnu() ? true : null" (keydown.escape)="annulerEdition()">
+                @if (erreurConnu()) { <span class="petit erreur" role="alert">{{ erreurConnu() }}</span> }
+                <div class="rang">
+                  <button class="btn p" type="button" [disabled]="busy()" (click)="corrigerConnu(c.cle)">Enregistrer</button>
+                  <button class="btn" type="button" (click)="annulerEdition()">Annuler</button>
+                </div>
+              </div>
+            } @else {
+              <span class="valeur-connu">{{ texteConnu(e, c) }}</span>
+              @if (corrigeable(c.cle)) {
+                <button class="crayon" type="button" [attr.aria-label]="'Modifier : ' + c.libelle" title="Modifier" (click)="editer(c)">
+                  <app-icone nom="action-corriger" [taille]="18" />
+                </button>
+              }
+            }
+          </li>
+        }
+      </ul>
+      @if (e.connu.length > connuVisibles) {
+        <button class="btn t deplier" type="button" aria-controls="liste-connu" [attr.aria-expanded]="connuDeplie()"
+                (click)="connuDeplie.set(!connuDeplie())">
+          {{ connuDeplie() ? 'Réduire' : 'Voir ' + (e.connu.length - connuVisibles) + ' de plus' }}
+          <app-icone [nom]="connuDeplie() ? 'ui-chevron-haut' : 'ui-chevron-bas'" [taille]="18" />
+        </button>
+      }
     }
   </aside>
 </ng-template>

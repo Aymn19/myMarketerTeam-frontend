@@ -8,7 +8,7 @@ import { Offre } from './api/modeles';
 export const PAGES_LIVREES = new Set([
   'dashboard', 'conversation', 'questionnaire', 'veille', 'identite', 'collaborateurs', 'consommation',
   'restauration', 'contact', 'compte', 'preferences', 'documents', 'publications', 'reseaux', 'agents',
-  'plans-terrain', 'connaissances', 'comptes-ia',
+  'plans-terrain', 'connaissances',
 ]);
 
 /** Ce qu'une page exige : une offre, un droit (`permissions`), ou le rôle d'administrateur. */
@@ -38,8 +38,8 @@ export const PAGES_AGENT: Record<string, PageAgent> = {
   equipe: { chemin: 'agents' },
   connaissances: { chemin: 'connaissances' },
   documents: { chemin: 'documents', droit: 'agents:lire' },
-  comptes_ia: { chemin: 'comptes-ia', droit: 'entreprise:modifier' },
-  reseaux_sociaux: { chemin: 'publications/reseaux', droit: 'entreprise:modifier' },
+  // comptes_ia : page retirée de l'interface (remplacée par Réseaux sociaux) ; proposée, elle est « absente ».
+  reseaux_sociaux: { chemin: 'reseaux', droit: 'entreprise:modifier' },
   publications: { chemin: 'publications' },
   consommation: { chemin: 'consommation' },
 };

@@ -117,13 +117,14 @@ export const organisationRequise: CanActivateFn = () => {
 };
 
 /**
- * Espace de travail : le questionnaire d'accueil (plein écran, hors du menu) est imposé tant
+ * Espace de travail : le questionnaire d'accueil (dans le cadre, avec le menu) est imposé tant
  * qu'il n'est pas validé. Exception : pendant des corrections, la conversation reste ouverte.
  * Le collaborateur y voit l'écran d'attente. En cas d'erreur, on laisse passer : la page
  * affichera le problème, et le serveur refuse de toute façon les missions (accueil_requis).
  */
 export const accueilRequis: CanActivateChildFn = async (_route, etatRoute) => {
   const session = inject(Session);
+  if (/^\/questionnaire(\/|\?|#|$)/.test(etatRoute.url)) return true;
   if (session.accueilValide()) return true;
   const http = inject(HttpClient);
   const router = inject(Router);

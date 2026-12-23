@@ -17,6 +17,11 @@ export function lireErreur(e: unknown): ErreurApi {
     const corps = e.error?.erreur;
     if (corps?.code) return corps as ErreurApi;
     if (e.status === 0) return { code: 'reseau', message: 'Le serveur ne répond pas. Vérifiez votre connexion.' };
+    // Le backend joint toujours son bloc `erreur`, même quand il plante : une 500 à 504 sans ce
+    // bloc vient d'un intermédiaire (proxy de `ng serve`, Caddy) qui n'a pas pu le joindre.
+    if (e.status >= 500 && e.status <= 504) {
+      return { code: 'serveur_injoignable', message: 'Le serveur ne répond pas pour le moment. Réessayez dans un instant.' };
+    }
     return { code: 'http_' + e.status, message: 'Une erreur est survenue (' + e.status + ').' };
   }
   return { code: 'inconnue', message: 'Une erreur inattendue est survenue.' };

@@ -6,7 +6,7 @@ import { Droits } from '../../../core/droits';
 import { EntetePageComponent } from '../../../shared/entete-page/entete-page.component';
 import { IconeComponent } from '../../../shared/icone/icone.component';
 
-/** En-tête « Publications » et ses trois onglets : Calendrier, Créneaux, Réseaux connectés. */
+/** En-tête « Publications » et ses onglets : Calendrier, Créneaux (les réseaux ont leur page, /reseaux). */
 @Component({
   selector: 'app-publications-cadre',
   imports: [RouterLink, RouterLinkActive, RouterOutlet, EntetePageComponent, IconeComponent],
@@ -19,7 +19,6 @@ import { IconeComponent } from '../../../shared/icone/icone.component';
     <nav class="onglets" aria-label="Publications">
       <a routerLink="/publications" routerLinkActive="ici" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">Calendrier</a>
       <a routerLink="/publications/creneaux" routerLinkActive="ici" ariaCurrentWhenActive="page">Créneaux</a>
-      <a routerLink="/publications/reseaux" routerLinkActive="ici" ariaCurrentWhenActive="page">Réseaux connectés</a>
     </nav>
     <router-outlet />`,
   styles: [':host{display:flex;flex-direction:column;gap:24px}', 'router-outlet{display:none}'],

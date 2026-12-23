@@ -3,16 +3,17 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
-import { Session } from '../../../core/api/session';
-import { profil } from '../../../testing/profil';
-import { OFFRE_FREE, OFFRE_PREMIUM } from '../../../testing/publication';
+import { Session } from '../../core/api/session';
+import { profil } from '../../testing/profil';
+import { OFFRE_FREE, OFFRE_PREMIUM } from '../../testing/publication';
+import { versReseaux } from '../../app.routes';
 import { ReseauxComponent } from './reseaux.component';
 
 const FACEBOOK = { reseau: 'facebook', application_configuree: true, connecte: true, statut: 'connecte', nom_affiche: 'Atelier',
   connecte_le: '2026-12-04T10:00:00Z', page_id: 'a', pages: [{ id: 'a', nom: 'Atelier', peut_publier: true }, { id: 'b', nom: 'Autre', peut_publier: true }] };
 const TIKTOK = { reseau: 'tiktok', application_configuree: false, connecte: false, statut: null, nom_affiche: null, connecte_le: null };
 
-describe('Réseaux connectés', () => {
+describe('Réseaux sociaux', () => {
   let serveur: HttpTestingController;
 
   function configurer(query: Record<string, string> = {}) {
@@ -75,21 +76,53 @@ describe('Réseaux connectés', () => {
     expect(page.textContent).toContain('Disponible avec l\'offre Standard.');
     expect(page.textContent).not.toContain('Connecter TikTok');
   });
+
+  it('explique la connexion, annonce Instagram sans bouton, et fait le bilan', async () => {
+    configurer();
+    const page: HTMLElement = (await ouvrir({ tiktok: { ...TIKTOK, application_configuree: true } })).nativeElement;
+    const t = page.textContent!;
+    expect(t).toContain('Comment connecter un réseau');
+    expect(t).toContain('votre mot de passe reste chez eux');
+    expect(t).toContain('1 réseau connecté sur 2');
+    expect([...page.querySelectorAll('.reseau h2')].map(h => h.textContent!.trim())).toEqual(['Facebook', 'Instagram', 'TikTok']);
+    const instagram = page.querySelector('[data-reseau=instagram]')!;
+    expect(instagram.textContent).toContain('Bientôt disponible');
+    expect(instagram.querySelectorAll('button').length).toBe(0);
+    const tiktok = page.querySelector('[data-reseau=tiktok]')!;
+    expect(tiktok.textContent).toContain('Une fois connecté, votre équipe pourra');
+    expect(tiktok.textContent).toContain('Connecter TikTok');
+    expect(page.querySelector('[data-reseau=facebook] dd')!.textContent).toContain('Atelier');
+    expect(t).toContain('Vos accès sont protégés');
+  });
+
+  it('Connecter : part sur la page d’accord du réseau', async () => {
+    configurer();
+    const fixture = await ouvrir({ tiktok: { ...TIKTOK, application_configuree: true } });
+    const aller = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign: aller });
+    const envoi = fixture.componentInstance.connecter('tiktok');
+    const req = serveur.expectOne('/v1/connecteurs/tiktok/connexion');
+    expect(req.request.method).toBe('POST');
+    req.flush({ url: 'https://www.tiktok.com/v2/auth/authorize/?x=1' });
+    await envoi;
+    vi.unstubAllGlobals();
+    expect(aller).toHaveBeenCalledWith('https://www.tiktok.com/v2/auth/authorize/?x=1');
+  });
 });
 
 @Component({ template: '' })
 class Vide {}
 
-describe('Adresse de retour /reseaux', () => {
-  it('mène à l’onglet Réseaux en gardant le résultat', async () => {
+describe('Adresses /reseaux', () => {
+  it('l’ancien onglet de Publications mène à la page, en gardant le résultat', async () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([
-        { path: 'publications', children: [{ path: 'reseaux', component: Vide }] },
-        { path: 'reseaux', redirectTo: 'publications/reseaux' },
+        { path: 'publications', children: [{ path: 'reseaux', redirectTo: versReseaux }] },
+        { path: 'reseaux', component: Vide },
       ])],
     });
     const router = TestBed.inject(Router);
-    await router.navigateByUrl('/reseaux?facebook=connecte');
-    expect(router.url).toBe('/publications/reseaux?facebook=connecte');
+    await router.navigateByUrl('/publications/reseaux?facebook=connecte');
+    expect(router.url).toBe('/reseaux?facebook=connecte');
   });
 });

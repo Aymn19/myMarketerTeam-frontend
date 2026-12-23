@@ -1,4 +1,5 @@
-import { Routes, UrlMatcher, UrlSegment } from '@angular/router';
+import { inject } from '@angular/core';
+import { RedirectFunction, Router, Routes, UrlMatcher, UrlSegment } from '@angular/router';
 import { authGuard, guestGuard } from './core/guards/auth.guard';
 import { accueilRequis, organisationAbsente, organisationRequise } from './core/api/session';
 import { AuthLayoutComponent } from './features/auth/auth-layout/auth-layout.component';
@@ -15,6 +16,10 @@ export const conversationMatcher: UrlMatcher = (segments: UrlSegment[]) => {
   if (segments[1]) posParams['id'] = segments[1];
   return { consumed: segments, posParams };
 };
+
+/** Ancienne adresse /publications/reseaux → /reseaux, en gardant le résultat du retour (?facebook=…). */
+export const versReseaux: RedirectFunction = ({ queryParams }) =>
+  inject(Router).createUrlTree(['/reseaux'], { queryParams });
 
 export const routes: Routes = [
   {
@@ -66,9 +71,6 @@ export const routes: Routes = [
   ] },
   { path: 'organisation', title: 'Votre organisation', canActivate: [authGuard, organisationAbsente],
     loadComponent: () => import('./features/organisation/organisation-page.component').then(m => m.OrganisationPageComponent) },
-  // Questionnaire d'accueil : parcours plein écran, sans menu, imposé par accueilRequis.
-  { path: 'questionnaire', title: 'Questionnaire d’accueil', canActivate: [authGuard, organisationRequise],
-    loadComponent: () => import('./features/questionnaire/questionnaire-page.component').then(m => m.QuestionnairePageComponent) },
   {
     path: '',
     component: ShellComponent,
@@ -76,6 +78,9 @@ export const routes: Routes = [
     canActivateChild: [accueilRequis],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'conversation' },
+      // Questionnaire d'accueil : dans le cadre de l'application, avec le menu ; imposé par accueilRequis.
+      { path: 'questionnaire', title: 'Questionnaire d’accueil',
+        loadComponent: () => import('./features/questionnaire/questionnaire-page.component').then(m => m.QuestionnairePageComponent) },
       { matcher: conversationMatcher, title: 'Conversation',
         loadComponent: () => import('./features/conversation/conversation-page/conversation-page').then(m => m.ConversationPage) },
       { path: 'veille', title: 'Veille',
@@ -98,8 +103,6 @@ export const routes: Routes = [
         loadComponent: () => import('./features/plans/plans-page/plans-page.component').then(m => m.PlansPageComponent) },
       { path: 'connaissances', title: 'Base de connaissances',
         loadComponent: () => import('./features/connaissances/connaissances-page/connaissances-page.component').then(m => m.ConnaissancesPageComponent) },
-      { path: 'comptes-ia', title: 'Comptes IA',
-        loadComponent: () => import('./features/comptes-ia/comptes-ia-page/comptes-ia-page.component').then(m => m.ComptesIaPageComponent) },
       { path: 'compte', title: 'Mon compte',
         loadComponent: () => import('./features/compte/compte-page.component').then(m => m.ComptePageComponent) },
       { path: 'preferences', title: 'Préférences',
@@ -121,13 +124,15 @@ export const routes: Routes = [
             loadComponent: () => import('./features/publications/calendrier/calendrier.component').then(m => m.CalendrierComponent) },
           { path: 'creneaux', title: 'Créneaux de publication',
             loadComponent: () => import('./features/publications/creneaux/creneaux.component').then(m => m.CreneauxComponent) },
-          { path: 'reseaux', title: 'Réseaux connectés',
-            loadComponent: () => import('./features/publications/reseaux/reseaux.component').then(m => m.ReseauxComponent) },
+          // Ancienne adresse de l'onglet : la page a maintenant sa propre entrée de menu.
+          { path: 'reseaux', redirectTo: versReseaux },
         ] },
       { path: 'publications/:id', title: 'Publication',
         loadComponent: () => import('./features/publications/publication/publication-page.component').then(m => m.PublicationPageComponent) },
-      // Adresse de retour de Facebook et TikTok après la connexion, et des alertes par e-mail.
-      { path: 'reseaux', redirectTo: 'publications/reseaux' },
+      // Réseaux sociaux ; aussi l'adresse de retour de Facebook et TikTok après la connexion,
+      // et celle des alertes par e-mail (/reseaux?facebook=…).
+      { path: 'reseaux', title: 'Réseaux sociaux',
+        loadComponent: () => import('./features/reseaux/reseaux.component').then(m => m.ReseauxComponent) },
       { path: 'dashboard', title: 'Tableau de bord',
         loadComponent: () => import('./features/dashboard/dashboard-page/dashboard-page.component').then(m => m.DashboardPageComponent) },
     ]

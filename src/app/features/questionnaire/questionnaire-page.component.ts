@@ -8,7 +8,7 @@ import {
 } from '../../core/api/modeles';
 import { Session } from '../../core/api/session';
 import { motEtat } from '../../core/libelles';
-import { BoutonThemeComponent } from '../../shared/bouton-theme/bouton-theme.component';
+import { EntetePageComponent } from '../../shared/entete-page/entete-page.component';
 import { IconeComponent } from '../../shared/icone/icone.component';
 import { LosangeComponent } from '../../shared/losange/losange.component';
 
@@ -43,9 +43,11 @@ const SUIVI_LECTURE_MS = 1500;
 const ESSAIS_LECTURE = 60;
 /** Ces éléments ne se corrigent pas dans l'encadré (logo et charte ont leur page, les types leur question). */
 const NON_CORRIGEABLES = ['logo', 'charte', 'types_activite'];
+/** Au-delà, l'encadré « Ce que nous savons déjà » se replie (un bouton déplie le reste). */
+export const CONNU_VISIBLES = 5;
 
 /**
- * Questionnaire d'accueil (GET /v1/accueil), plein écran et sans menu : certification, questions
+ * Questionnaire d'accueil (GET /v1/accueil), dans le cadre de l'application : certification, questions
  * de base puis adaptées, photos contrôlées, résumé à valider ou à corriger.
  *
  * Le serveur décide de tout (questions indispensables, essais, passage d'une étape à l'autre) ;
@@ -54,7 +56,7 @@ const NON_CORRIGEABLES = ['logo', 'charte', 'types_activite'];
  */
 @Component({
   selector: 'app-questionnaire-page',
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, BoutonThemeComponent, IconeComponent, LosangeComponent],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, EntetePageComponent, IconeComponent, LosangeComponent],
   templateUrl: './questionnaire-page.component.html',
   styleUrl: './questionnaire-page.component.scss'
 })
@@ -89,6 +91,8 @@ export class QuestionnairePageComponent implements OnInit, OnDestroy {
   // « Ce que nous savons déjà »
   enEdition = signal<string | null>(null);
   valeurEditee = '';
+  connuDeplie = signal(false);
+  readonly connuVisibles = CONNU_VISIBLES;
   erreurConnu = signal('');
 
   // Photos
@@ -403,6 +407,25 @@ export class QuestionnairePageComponent implements OnInit, OnDestroy {
   }
 
   // ---------- « Ce que nous savons déjà » ----------
+
+  /** Éléments affichés : les premiers, tout si l'encadré est déplié ou si l'un des suivants est en cours de correction. */
+  connuAffiches(e: EtatAccueil) {
+    const edite = e.connu.findIndex(c => c.cle === this.enEdition());
+    return this.connuDeplie() || edite >= CONNU_VISIBLES ? e.connu : e.connu.slice(0, CONNU_VISIBLES);
+  }
+
+  /** Valeur lisible : les types d'activité par leur libellé (jamais leur code), et une majuscule initiale. */
+  texteConnu(e: EtatAccueil, c: ElementConnu) {
+    if (c.cle === 'types_activite' && e.types.length) {
+      return e.types
+        .map(t => this.libelleType(e, t) + (e.types.length > 1 && t === e.type_principal ? ' (principal)' : ''))
+        .join(', ');
+    }
+    const t = (c.texte ?? '').trim();
+    if (!t) return 'Non renseigné';
+    // Une adresse e-mail ou web garde sa casse.
+    return /@|:\/\/|^www\./i.test(t) ? t : t.charAt(0).toLocaleUpperCase('fr') + t.slice(1);
+  }
 
   corrigeable(cle: string) {
     return !NON_CORRIGEABLES.includes(cle);

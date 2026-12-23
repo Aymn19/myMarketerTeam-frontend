@@ -80,6 +80,22 @@ describe('lireErreur', () => {
   it('signale un serveur injoignable', () => {
     expect(lireErreur(new HttpErrorResponse({ status: 0 })).code).toBe('reseau');
   });
+
+  it('500 sans le bloc « erreur » du backend : serveur injoignable (proxy, Caddy)', () => {
+    for (const status of [500, 502, 503, 504]) {
+      expect(lireErreur(new HttpErrorResponse({ status, error: null })))
+        .toEqual({ code: 'serveur_injoignable', message: 'Le serveur ne répond pas pour le moment. Réessayez dans un instant.' });
+    }
+  });
+
+  it('500 avec le bloc « erreur » : le message du backend est gardé', () => {
+    const e = new HttpErrorResponse({ status: 500, error: { erreur: { code: 'interne', message: 'Erreur interne.' } } });
+    expect(lireErreur(e)).toEqual({ code: 'interne', message: 'Erreur interne.' });
+  });
+
+  it('autre statut sans bloc « erreur » : message générique avec le code', () => {
+    expect(lireErreur(new HttpErrorResponse({ status: 418 })).message).toBe('Une erreur est survenue (418).');
+  });
 });
 
 describe('accueilRequis (questionnaire imposé)', () => {
@@ -106,6 +122,11 @@ describe('accueilRequis (questionnaire imposé)', () => {
   it('envoie vers le questionnaire tant qu’il n’est pas validé', async () => {
     expect(await verifier('/dashboard', { valide: false, corrections: [] })).toBe('/questionnaire');
     expect(await verifier('/conversation', { valide: false, corrections: [] })).toBe('/questionnaire');
+  });
+
+  it('le questionnaire, page du cadre, passe toujours (sinon il se redirigerait vers lui-même)', async () => {
+    expect(await verifier('/questionnaire')).toBe(true);
+    expect(await verifier('/questionnaire?etape=2')).toBe(true);
   });
 
   it('pendant des corrections, seule la conversation reste ouverte', async () => {

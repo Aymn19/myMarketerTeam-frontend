@@ -1,12 +1,7 @@
-// Questionnaire d'accueil : parcours plein écran, sans menu (maquette Questionnaire).
-:host{display:block;width:100%;min-height:100vh;background:var(--surface);color:var(--ink)}
+// Questionnaire d'accueil : dans le cadre de l'application, à côté du menu (comme avant la refonte).
+:host{display:block;width:100%;color:var(--ink)}
 
-// Tétière : fond nuit dans les deux thèmes, comme la barre du menu.
-.tetiere{background:var(--nuit);color:#F8FAFF;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 32px;
-  --ink:#F8FAFF;--line:#2E3470;--lavande:#161A48;--surface-raised:transparent;--focus:#00B4FF}
-.marque{display:block;width:210px;height:auto}
-
-.parcours{width:100%;max-width:1200px;margin:0 auto;padding:32px 32px 56px;display:flex;flex-direction:column;gap:24px}
+.parcours{width:100%;max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
 
 .titre-grand{font:700 28px/36px var(--f-title)}
 .titre-moyen{font:700 22px/30px var(--f-title)}
@@ -52,10 +47,33 @@ fieldset.pile{gap:12px}
 .supprimer{color:var(--erreur)}
 
 // Encadré « Ce que nous savons déjà »
-.carte.connu{gap:8px}
-.ligne-connu{padding:12px 0;border-top:1px solid var(--line)}
-.sans-retour{flex-wrap:nowrap}
-.modifier{min-height:44px;padding:0 8px;font-size:14px}
+// Compact : libellé au-dessus de la valeur, crayon à droite ; replié au-delà de cinq éléments.
+.carte.connu{gap:16px;padding:20px}
+.tete-connu{display:flex;align-items:center;gap:12px}
+.tete-connu h2{margin:0;font:700 17px/24px var(--f-title)}
+.tete-connu .tuile{width:40px;height:40px;background:var(--lavande);color:var(--violet-texte)}
+.liste-connu{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;
+  border:1px solid var(--line);border-radius:var(--r-10);overflow:hidden}
+.ligne-connu{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:2px;align-items:center;
+  padding:10px 8px 10px 14px;transition:background-color .15s}
+.ligne-connu + .ligne-connu{border-top:1px solid var(--line)}
+.ligne-connu:hover,.ligne-connu.edition{background:var(--lavande)}
+.libelle-connu{grid-column:1;font-size:12px;line-height:16px;font-weight:500;letter-spacing:.02em;color:var(--ink-muted)}
+.valeur-connu{grid-column:1;font-size:15px;line-height:22px;overflow-wrap:anywhere}
+.crayon{grid-column:2;grid-row:1/span 2;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;
+  border:0;border-radius:999px;background:transparent;color:var(--violet-texte);cursor:pointer;opacity:.7;
+  transition:opacity .15s,background-color .15s}
+.ligne-connu:hover .crayon,.crayon:focus-visible{opacity:1}
+.crayon:hover{background:var(--surface-raised)}
+.crayon:focus-visible{outline:2px solid var(--violet-texte);outline-offset:2px}
+.edition-connu{grid-column:1/-1;margin-top:6px}
+.deplier{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 8px;font-size:14px}
+@media (min-width:1001px){
+  .carte.connu{position:sticky;top:24px;max-height:calc(100vh - 48px);overflow-y:auto}
+}
+@media (prefers-reduced-motion:reduce){
+  .ligne-connu,.crayon{transition:none}
+}
 
 // Photos
 .depot{display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 16px;border:1px dashed var(--line-strong);
@@ -79,9 +97,6 @@ fieldset.pile{gap:12px}
   .duo{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:760px){
-  .tetiere{padding:12px 16px}
-  .marque{width:170px}
-  .parcours{padding:20px 16px 40px}
   .art{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .titre-question{font-size:22px;line-height:30px}
   .carte.etroite,.carte.centre{padding:24px 20px}

@@ -49,7 +49,8 @@ l'ancienne interface (section 5).
 | Contact plateforme | ✅ Branché (lot 7) | `POST /contact` |
 | Plans terrain (Premium) | ✅ Nouveau (lot 8) | `GET /terrain/plans`, `POST /terrain/plans/{id}/decision`, `POST /terrain/actions/{id}/retour`, `POST /terrain/actions/{id}/difficulte` |
 | Base de connaissances | ✅ Nouveau (lot 8) | `GET /connaissances/base`, `PUT /connaissances/elements/{cle}`, `POST /connaissances/propositions/{id}/decision`, `GET/POST /connaissances`, `POST /connaissances/{id}/validation`, `DELETE /connaissances/{id}` |
-| Comptes IA | ✅ Nouveau (lot 8) | `GET /comptes-ia`, `POST /comptes-ia/{site}/connexion`, `GET …/connexions/{id}/ecran`, `POST …/actions`, `POST …/fin`, `DELETE /comptes-ia/{site}` |
+| Comptes IA | ❌ Retiré (23/12) | Page retirée à la demande, remplacée par Réseaux sociaux ; les routes `/comptes-ia` restent au serveur |
+| Réseaux sociaux (Facebook, TikTok ; Instagram annoncé) | ✅ Page à part (23/12) | `GET /connecteurs/facebook`, `GET /connecteurs/tiktok`, `GET /connecteurs/tiktok/createur`, `POST /connecteurs/{reseau}/connexion`, `PUT /connecteurs/facebook/page`, `DELETE /connecteurs/{reseau}` ; Instagram : aucune route (lot 2 du backend) |
 
 ## 3. Choix techniques
 
@@ -760,6 +761,64 @@ Source : maquettes `Plans`, `Connaissances`, `ComptesIA`, captures `4-priorite-3
   - captures en 1440 et 390 px, clair et sombre : Premium, Standard, Lecteur, plan
     proposé, retours, retour et action bloquée, abandon, listes vides, erreurs, onglets de
     la base, versions du résumé, connexion à un site avec son écran, oubli d'un compte.
+
+### 23 décembre 2026 : message quand le backend est arrêté
+
+- Constat : backend arrêté (Docker Desktop éteint), la connexion affichait « Une erreur est
+  survenue (500). ». Le proxy de `ng serve` répond 500 quand il ne joint pas le backend.
+- `lireErreur` (`core/api/api.ts`) : une réponse 500 à 504 **sans** le bloc `erreur` du
+  backend devient « Le serveur ne répond pas pour le moment. Réessayez dans un instant. »
+  (code `serveur_injoignable`). Les erreurs envoyées par le backend gardent leur message.
+- Vérifié : 197 tests verts (3 nouveaux), build réussi.
+
+### 23 décembre 2026 : questionnaire d'accueil dans le cadre de l'application
+
+- Demande : le questionnaire s'affiche dans le cadre de l'application, avec le menu, comme
+  avant la refonte (et non plus en plein écran sans menu, comme le prévoyait la maquette).
+- Route `questionnaire` déplacée sous le cadre (`ShellComponent`) ; la garde `accueilRequis`
+  laisse toujours passer le questionnaire lui-même, et renvoie toujours les autres pages
+  vers lui tant que l'accueil n'est pas validé.
+- Page : plus de barre propre ; en-tête commun « Questionnaire d'accueil » avec sa phrase,
+  comme les autres pages ; titres des étapes en `h2`. Le contenu et le branchement au
+  backend ne changent pas.
+- Vérifié : 198 tests verts (1 nouveau sur la garde), build réussi ; captures 1440 et 390 px,
+  clair et sombre.
+
+### 23 décembre 2026 : encadré « Ce que nous savons déjà » plus compact
+
+- Demande : l'encadré à droite du questionnaire était trop haut (une ligne pour le nom et le
+  bouton « Modifier », une autre pour la valeur), peu élégant.
+- Nouveau design : en-tête avec icône et nombre d'informations ; lignes serrées dans un bloc
+  bordé (libellé en petit au-dessus de la valeur, crayon « Modifier » à droite, nom lisible
+  par les lecteurs d'écran) ; au-delà de cinq informations, « Voir N de plus » / « Réduire »
+  (`aria-expanded`) ; sur grand écran, l'encadré reste visible au défilement.
+- Types d'activité : affichés par leur libellé (« Service en ligne »), plus par leur code
+  technique (`service_en_ligne`) ; les valeurs prennent une majuscule initiale (sauf e-mail et
+  adresse web).
+- Vérifié : 199 tests verts (1 nouveau), build réussi ; captures 1440 et 390 px, clair et sombre.
+
+### 23 décembre 2026 : section Réseaux sociaux à la place de Comptes IA
+
+- Demande : retirer la page Comptes IA et la remplacer par une section de connexion aux
+  réseaux sociaux (Facebook, Instagram, TikTok), qui explique la démarche.
+- Comptes IA retiré : page, route, entrée du menu, types `CompteIA`, `ComptesIA`,
+  `SessionConnexion`, `Geste`, et 7 tests. Proposée par l'équipe dans la conversation, la page
+  `comptes_ia` est désormais « absente ». Le serveur garde ses routes `/comptes-ia`.
+- Nouvelle page `/reseaux` (« Réseaux sociaux », dans Paramètres, visible de tous, gestion
+  réservée à `entreprise:modifier`). C'est aussi l'adresse de retour de Facebook et TikTok.
+  L'ancien onglet `/publications/reseaux` y renvoie en gardant le résultat (`?facebook=…`) ;
+  l'onglet a quitté Publications.
+  - « Comment connecter un réseau » en 3 étapes, et le nombre de réseaux connectés.
+  - Une carte par réseau, avec son logo et un liseré à ses couleurs : ce que l'équipe pourra
+    faire, ce qu'il faut avoir avant de connecter, bouton « Connecter » ; une fois connecté,
+    Page Facebook à choisir, profil TikTok, date, « Déconnecter » (avec confirmation).
+  - Instagram : « Bientôt disponible », sans bouton. Le backend n'a aucune route de connexion
+    Instagram (prévue au lot 2 d'après sa documentation) : rien n'est inventé.
+  - « Vos accès sont protégés » : connexion sur le site du réseau (aucun mot de passe ici),
+    accès chiffrés jamais affichés, publication seulement après validation, déconnexion à
+    tout moment. Chaque phrase correspond à ce que fait le serveur.
+- Vérifié : 194 tests verts (2 nouveaux), build réussi ; captures 1440 et 390 px, clair et
+  sombre, comptes connectés et non connectés.
 
 ## 7. Prochaines étapes
 

@@ -203,13 +203,14 @@ describe('ConversationPage', () => {
       expect(component.pageState(nav('questionnaire'))).toBe('ouvrir');
       expect(component.pageState(nav('sauvegardes'))).toBe('offre');
       expect(component.pageState(nav('documents'))).toBe('ouvrir');
-      expect(component.pageState(nav('comptes_ia'))).toBe('ouvrir');
+      expect(component.pageState(nav('reseaux_sociaux'))).toBe('ouvrir');
+      expect(component.pageState(nav('comptes_ia'))).toBe('absente');
       expect(component.pageState(nav('suivi_terrain'))).toBe('offre');
       expect(component.pageState(nav('page_inconnue'))).toBe('absente');
       session.profil.set(profil({ role_systeme: 'collaborateur', titre: 'analyste', permissions: ['agents:lire', 'agents:utiliser'] }));
       expect(component.pageState(nav('collaborateurs'))).toBe('droit');
       expect(component.pageState(nav('sauvegardes'))).toBe('droit');
-      expect(component.pageState(nav('comptes_ia'))).toBe('droit');
+      expect(component.pageState(nav('reseaux_sociaux'))).toBe('droit');
     });
   });
 });
